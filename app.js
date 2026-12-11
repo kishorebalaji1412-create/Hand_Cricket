@@ -573,7 +573,9 @@ document.addEventListener("change", (event) => {
 $("#start-match").addEventListener("click", startMatch);
 $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);
-$("#review-form").addEventListener("submit", postReview);
+$("#review-form").addEventListener("submit", (event) => {
+  if (!window.phase2HandlesReviews) postReview(event);
+});
 $("#play-again").addEventListener("click", startMatch);
 $("#change-mode").addEventListener("click", () => showScreen("home-screen"));
 $$(".back-button").forEach((button) => button.addEventListener("click", () => showScreen(button.dataset.screen)));

@@ -116,6 +116,41 @@
             </div>
           </section>
 
+          <section class="multiplayer-options" aria-label="Multiplayer game modes">
+            <article class="multiplayer-card">
+              <p class="eyebrow">BRING A FRIEND</p>
+              <h2>Play Online (1v1)</h2>
+              <p>Create a private room or join a friend's room code. No room is needed for Vs Computer.</p>
+              <label class="field-label" for="online-name">Your name</label>
+              <input id="online-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
+              <div class="multiplayer-form-row">
+                <button id="create-online-room" class="primary-button" type="button">Create Room</button>
+                <label class="visually-hidden" for="online-room-code">Room code</label>
+                <input id="online-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
+                <button id="join-online-room" class="outline-button" type="button">Join Room</button>
+              </div>
+            </article>
+            <article class="multiplayer-card">
+              <p class="eyebrow">PLAY AS A SIDE</p>
+              <h2>Team Match</h2>
+              <p>Pick a team size and side. Fill any open places with Computer teammates when your friends are ready.</p>
+              <label class="field-label" for="team-name">Your name</label>
+              <input id="team-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
+              <div class="multiplayer-form-row team-form-row">
+                <label class="field-label" for="team-size">Players per team</label>
+                <select id="team-size" class="multiplayer-input"><option value="2">2v2</option><option value="3">3v3</option><option value="5">5v5</option></select>
+                <label class="field-label" for="team-side">Join team</label>
+                <select id="team-side" class="multiplayer-input"><option value="A">Team A</option><option value="B">Team B</option></select>
+                <button id="create-team-room" class="primary-button" type="button">Create Team Room</button>
+              </div>
+              <div class="multiplayer-form-row">
+                <label class="visually-hidden" for="team-room-code">Team room code</label>
+                <input id="team-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
+                <button id="join-team-room" class="outline-button" type="button">Join Team Room</button>
+              </div>
+            </article>
+          </section>
+
           <section class="reviews-section" aria-labelledby="reviews-title">
             <details class="reviews-drawer">
               <summary>
@@ -143,10 +178,71 @@
                   <label class="field-label" for="review-comment">Your review</label>
                   <textarea id="review-comment" name="comment" rows="3" maxlength="400" placeholder="What did you think of the game?" required></textarea>
                   <button class="secondary-button" type="submit">Post your review <span aria-hidden="true">↗</span></button>
-                  <p class="storage-note">Reviews are saved on this device.</p>
+                  <p class="storage-note">Reviews are shared with players on this server.</p>
                 </form>
               </div>
             </details>
+          </section>
+        </section>
+
+        <section id="online-screen" class="screen" aria-labelledby="mp-title" hidden>
+          <div class="game-topline">
+            <button id="mp-leave" class="text-button">← Leave room</button>
+            <span id="mp-room-label" class="match-tag">PRIVATE ROOM</span>
+            <span class="summary-spacer"></span>
+          </div>
+          <div class="game-heading compact-heading">
+            <p class="eyebrow">YOUR STADIUM, YOUR FRIENDS</p>
+            <h1 id="mp-title">Room lobby</h1>
+            <p id="mp-status" aria-live="polite">Connecting to the match server…</p>
+          </div>
+          <section id="mp-lobby" class="multiplayer-card mp-lobby" aria-labelledby="mp-lobby-title" hidden>
+            <div class="setup-heading">
+              <div><p class="eyebrow">ROOM CODE</p><h2 id="mp-lobby-title"></h2></div>
+              <button id="copy-invite" class="outline-button" type="button">Copy Invite Link</button>
+            </div>
+            <p id="mp-invite-help" class="mp-help"></p>
+            <div id="mp-teams" class="mp-teams" hidden>
+              <section><h3>Team A</h3><ul id="mp-team-a"></ul></section>
+              <section><h3>Team B</h3><ul id="mp-team-b"></ul></section>
+            </div>
+            <p id="mp-lobby-message" class="mp-help" aria-live="polite">Waiting for players…</p>
+            <button id="fill-team-bots" class="primary-button" type="button" hidden>Fill open slots with Computer teammates</button>
+          </section>
+          <section id="mp-match" class="mp-match" hidden aria-label="Multiplayer match">
+            <div class="mp-scorebar">
+              <strong id="mp-score-title">Team A batting</strong>
+              <span id="mp-score-total">0/0</span>
+              <span id="mp-overs">0.0 overs</span>
+              <span id="mp-target" hidden></span>
+            </div>
+            <div id="mp-scorecard" class="mp-scorecard" aria-live="polite"></div>
+            <div class="play-card mp-play-card">
+              <div class="play-status">
+                <span id="mp-role" class="turn-indicator">Waiting for match…</span>
+                <span id="mp-countdown" class="delivery-label" aria-live="polite"></span>
+              </div>
+              <div id="mp-arena" class="battle-arena match-arena" role="group" aria-label="Multiplayer battlefield">
+                <div class="arena-side arena-opponent"><span id="mp-opponent-role" class="arena-role">BOWLER</span><div id="mp-opponent-hand" class="arena-hand opponent-hand" aria-label="Opponent's hand"></div></div>
+                <div class="arena-midline" aria-hidden="true"></div>
+                <div id="mp-center" class="arena-callout" aria-live="polite">READY?</div>
+                <div class="arena-side arena-you"><div id="mp-player-hand" class="arena-hand" aria-label="Your hand"></div><span id="mp-player-role" class="arena-role">BATTER</span></div>
+              </div>
+              <div id="mp-toss-controls" class="mp-controls" hidden>
+                <p>Call odd or even, then lock your toss sign. Hands stay hidden until both players lock in.</p>
+                <div class="segmented-control toss-segmented">
+                  <label class="segment selected"><input type="radio" name="multiplayer-call" value="odd" checked /><span>Odd</span></label>
+                  <label class="segment"><input type="radio" name="multiplayer-call" value="even" /><span>Even</span></label>
+                </div>
+                <div id="mp-toss-choices" class="gesture-grid game-gesture-grid control-dock"></div>
+                <div id="mp-toss-actions" class="action-row"></div>
+              </div>
+              <div id="mp-move-controls" class="mp-controls" hidden>
+                <p id="mp-move-prompt">Choose your sign. Your opponent cannot see it before locking in.</p>
+                <div id="mp-move-choices" class="gesture-grid game-gesture-grid control-dock"></div>
+              </div>
+              <p id="mp-message" class="game-message" aria-live="polite">Waiting for players…</p>
+            </div>
           </section>
         </section>
 
@@ -272,6 +368,8 @@
       <footer class="page-footer"><span>HANDCRICKET</span><span>MADE FOR THE LOVE OF THE GAME <span class="footer-star">✳</span></span></footer>
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/socket.io/socket.io.js"></script>
     <script src="./app.js"></script>
+    <script src="./phase2.js"></script>
   </body>
 </html>
