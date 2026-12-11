@@ -4,6 +4,10 @@ A mobile-first hand cricket game. Play Classic and Extended sign modes against
 the computer, or use private 1v1 rooms and 2v2, 3v3, or 5v5 team matches. Public
 player reviews and registered player profiles are stored by the server.
 
+## Play online
+
+The live game is available at [https://hand-cricket-pl9y.onrender.com](https://hand-cricket-pl9y.onrender.com).
+
 ## Run locally
 
 Install the server dependencies once, then start the combined static-file and
