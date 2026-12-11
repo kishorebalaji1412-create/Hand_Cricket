@@ -49,7 +49,14 @@ function savePlayerSessionCache(value) {
 function renderPlayerProfile(profile) {
   const stats = profile.stats || {};
   const matches = Array.isArray(profile.matches) ? profile.matches : [];
-  $("#profile-pill-name").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""}`;
+  $("#profile-name-badge").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""}`;
+  $("#profile-email-badge").textContent = profile.email;
+  const wins = stats.wins || 0;
+  const losses = stats.losses || 0;
+  $("#profile-record-badge").textContent = `${wins}W · ${losses}L`;
+  $("#profile-record-badge").setAttribute("aria-label", `${wins} wins, ${losses} losses`);
+  $("#profile-player-info").hidden = false;
+  $("#profile-sign-in").hidden = true;
   $("#profile-pill").hidden = false;
   $("#profile-logout").hidden = false;
   $("#profile-identity").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""} · ${profile.email} · ${profile.preferredMode === 10 ? "Extended 0–10" : "Classic 0–6"}`;
@@ -100,6 +107,7 @@ window.getStoredPlayerSession = () => {
 window.showPlayerRegistration = (message = "") => {
   const dialog = $("#welcome-dialog");
   const status = $("#welcome-status");
+  dialog.removeAttribute("hidden");
   status.textContent = message;
   const cachedProfile = cachedPlayerSession?.profile;
   if (cachedProfile) {
@@ -150,12 +158,15 @@ window.clearPlayerSession = ({ preserveProfile = false } = {}) => {
     console.error("Could not clear the cached player session.", error);
   }
   window.playerProfile = null;
+  $("#profile-sign-in").hidden = false;
+  $("#profile-player-info").hidden = true;
   $("#profile-pill").hidden = true;
   $("#profile-logout").hidden = true;
 };
 
 window.handlePlayerAuthError = ({ code, message } = {}) => {
   if (code === "SESSION_INVALID") window.clearPlayerSession({ preserveProfile: true });
+  if ($("#profile-dialog").open) $("#profile-dialog").close();
   window.showPlayerRegistration(message || "Sign in to continue.");
   $("#player-register-submit").disabled = false;
 };
@@ -165,6 +176,21 @@ window.handlePlayerLogout = () => {
   $("#profile-dialog").close();
   window.showPlayerRegistration("You have been signed out. Sign in or switch accounts to continue.");
 };
+
+function initializePlayerProfile() {
+  const savedSession = window.getStoredPlayerSession();
+  if (savedSession && cachedPlayerSession?.profile) {
+    renderPlayerProfile(cachedPlayerSession.profile);
+  } else {
+    window.showPlayerRegistration();
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initializePlayerProfile, { once: true });
+} else {
+  initializePlayerProfile();
+}
 
 function showScreen(id) {
   for (const screen of screens) {
@@ -814,8 +840,9 @@ $("#player-registration-form").addEventListener("submit", (event) => {
 });
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#profile-pill").addEventListener("click", () => {
-  if (window.playerProfile && !$("#profile-dialog").open) $("#profile-dialog").showModal();
+  if ((window.playerProfile || cachedPlayerSession?.profile) && !$("#profile-dialog").open) $("#profile-dialog").showModal();
 });
+$("#profile-sign-in").addEventListener("click", () => window.showPlayerRegistration?.());
 $("#profile-close").addEventListener("click", () => $("#profile-dialog").close());
 $("#profile-logout").addEventListener("click", () => window.logoutPlayerSession?.());
 $("#profile-dialog-logout").addEventListener("click", () => window.logoutPlayerSession?.());

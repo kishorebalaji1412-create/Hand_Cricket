@@ -60,11 +60,14 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 .live-dot, .caption-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--gold); box-shadow: 0 0 11px rgba(242,182,52,.45); }
 .topbar-note .live-dot { margin: 0 8px 0 0; }
 .profile-actions { display: flex; align-items: center; gap: 7px; }
-.profile-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 1px solid rgba(255,255,255,.42); border-radius: 999px; color: white; background: rgba(255,255,255,.1); cursor: pointer; }
-.profile-avatar { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; color: var(--blue-deep); background: var(--gold); font: 700 9px var(--font-display); }
-.profile-pill-caption { color: #d3e2ff; font: 600 8px var(--font-display); letter-spacing: .08em; }
-.profile-logout { padding: 6px 8px; border: 1px solid rgba(255,255,255,.28); border-radius: 4px; color: #e0eaff; background: transparent; font-size: 8px; cursor: pointer; }
-.profile-pill[hidden], .profile-logout[hidden] { display: none !important; }
+.profile-player-info { max-width: 310px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name record" "email email"; align-items: center; gap: 2px 8px; }
+.profile-name-badge { grid-area: name; color: white; font: 700 10px var(--font-display); overflow-wrap: anywhere; }
+.profile-email-badge { grid-area: email; color: #dbe8ff; font-size: 9px; overflow-wrap: anywhere; }
+.profile-record-badge { grid-area: record; padding: 4px 7px; border-radius: 999px; color: var(--blue-deep); background: var(--gold); font: 700 9px var(--font-display); white-space: nowrap; }
+.profile-sign-in, .profile-pill { min-height: 36px; padding: 8px 11px; border: 1px solid #f7ce67; border-radius: 5px; color: var(--blue-deep); background: var(--gold); font-size: 11px; font-weight: 700; cursor: pointer; }
+.profile-pill { display: inline-flex; align-items: center; justify-content: center; border-color: rgba(255,255,255,.7); background: white; }
+.profile-logout { min-height: 34px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.68); border-radius: 4px; color: white; background: rgba(255,255,255,.08); font-size: 10px; font-weight: 600; cursor: pointer; }
+.profile-sign-in[hidden], .profile-player-info[hidden], .profile-pill[hidden], .profile-logout[hidden] { display: none !important; }
 .account-dialog { width: min(520px, calc(100% - 28px)); max-height: min(90vh, 760px); padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13,39,84,.3); }
 .account-dialog::backdrop { background: rgba(8,24,55,.62); }
 .account-dialog-content { padding: 28px; }
@@ -538,8 +541,8 @@ h1, h2, h3, p { margin-top: 0; }
 
 @media (max-width: 760px) {
   .app-shell { width: min(100% - 36px, 560px); }
-  .topbar { min-height: 67px; }
-  .topbar-note { display: none; }
+  .topbar { min-height: 67px; flex-wrap: wrap; gap: 9px; padding: 10px 16px; }
+  .profile-actions { flex: 1 1 100%; justify-content: flex-end; }
   .hero { grid-template-columns: 1fr .6fr; min-height: 330px; padding: 30px 5%; }
   .hero-art { transform: scale(.82); transform-origin: center right; }
   .hero-description { max-width: 300px; font-size: 12px; }
@@ -554,10 +557,10 @@ h1, h2, h3, p { margin-top: 0; }
 
 @media (max-width: 520px) {
   .app-shell { width: calc(100% - 28px); }
-  .topbar { margin-top: 10px; padding: 0 10px; }
-  .profile-pill { gap: 5px; padding-right: 7px; }
-  .profile-pill-caption { display: none; }
-  .profile-logout { display: none; }
+  .topbar { margin-top: 10px; padding: 10px; }
+  .profile-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .profile-player-info { flex: 1 1 100%; max-width: none; }
+  .profile-pill { flex: 1 1 auto; }
   .account-dialog-content { padding: 22px 18px; }
   .profile-dialog-heading #profile-dialog-logout { flex-basis: 100%; }
   .profile-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

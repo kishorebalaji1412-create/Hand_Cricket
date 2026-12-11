@@ -26,10 +26,14 @@
         </a>
         <span class="topbar-note"><span class="live-dot"></span> YOUR STADIUM IS OPEN</span>
         <div class="profile-actions">
+          <button id="profile-sign-in" class="profile-sign-in" type="button" aria-haspopup="dialog" aria-controls="welcome-dialog">Sign In / Register</button>
+          <div id="profile-player-info" class="profile-player-info" hidden>
+            <strong id="profile-name-badge" class="profile-name-badge"></strong>
+            <span id="profile-email-badge" class="profile-email-badge"></span>
+            <span id="profile-record-badge" class="profile-record-badge" aria-live="polite"></span>
+          </div>
           <button id="profile-pill" class="profile-pill" type="button" aria-haspopup="dialog" aria-controls="profile-dialog" hidden>
-            <span class="profile-avatar" aria-hidden="true">HC</span>
-            <span id="profile-pill-name">Player</span>
-            <span class="profile-pill-caption">MY PROFILE</span>
+            My Profile &amp; Stats
           </button>
           <button id="profile-logout" class="profile-logout" type="button" hidden>Logout / Switch Account</button>
         </div>

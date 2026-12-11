@@ -136,12 +136,8 @@ window.reportSoloMatch = (match) => {
 };
 
 window.logoutPlayerSession = () => {
-  if (!mpSocket.connected) {
-    mpToast("Reconnect to the player server before signing out.");
-    return;
-  }
   if (activeRoom) {
-    mpSocket.emit("room:leave");
+    if (mpSocket.connected) mpSocket.emit("room:leave");
     activeRoom = null;
     inviteLink = "";
     lastTurn = null;
@@ -151,7 +147,9 @@ window.logoutPlayerSession = () => {
     activeBreakEndsAt = null;
     window.showScreen("home-screen");
   }
-  mpSocket.emit("auth:logout");
+  if (mpSocket.connected) mpSocket.emit("auth:logout");
+  window.handlePlayerLogout?.();
+  if (!mpSocket.connected) mpToast("Signed out on this device. Reconnect to sign in again.");
 };
 
 function mpToast(message) {
@@ -599,7 +597,9 @@ mpSocket.on("connect", () => {
 mpSocket.on("connect_error", (error) => {
   console.error("Could not connect to the multiplayer server.", error);
   mp$("#mp-status").textContent = "The player server is unavailable. Reconnect to sign in or register.";
-  if (!window.playerProfile) window.showPlayerRegistration?.("Connect to the player server to sign in or register.");
+  if (!window.getStoredPlayerSession?.() && !window.playerProfile) {
+    window.showPlayerRegistration?.("Connect to the player server to sign in or register.");
+  }
 });
 mpSocket.on("auth:success", ({ profile, sessionToken }) => {
   window.acceptPlayerSession?.(profile, sessionToken);
