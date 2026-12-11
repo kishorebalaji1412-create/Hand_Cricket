@@ -25,6 +25,14 @@
           <span>HAND<span class="brand-light">CRICKET</span></span>
         </a>
         <span class="topbar-note"><span class="live-dot"></span> YOUR STADIUM IS OPEN</span>
+        <div class="profile-actions">
+          <button id="profile-pill" class="profile-pill" type="button" aria-haspopup="dialog" aria-controls="profile-dialog" hidden>
+            <span class="profile-avatar" aria-hidden="true">HC</span>
+            <span id="profile-pill-name">Player</span>
+            <span class="profile-pill-caption">MY PROFILE</span>
+          </button>
+          <button id="profile-logout" class="profile-logout" type="button" hidden>Logout / Switch Account</button>
+        </div>
       </header>
 
       <main>
@@ -411,6 +419,54 @@
       </main>
       <footer class="page-footer"><span>HANDCRICKET</span><span>MADE FOR THE LOVE OF THE GAME <span class="footer-star">✳</span></span></footer>
     </div>
+    <dialog id="welcome-dialog" class="account-dialog welcome-dialog" aria-labelledby="welcome-title">
+      <div class="account-dialog-content">
+        <p class="eyebrow">WELCOME TO THE CREASE</p>
+        <h2 id="welcome-title">Player Registration / Sign In</h2>
+        <p class="account-dialog-intro">Create your player profile or sign back in to restore your career stats.</p>
+        <form id="player-registration-form">
+          <label class="field-label" for="player-email">Email address</label>
+          <input id="player-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required />
+          <label class="field-label" for="player-name">Player name</label>
+          <input id="player-name" name="name" maxlength="40" autocomplete="name" placeholder="B. Kishore" required />
+          <label class="field-label" for="player-nickname">Nickname / tag <span>(optional)</span></label>
+          <input id="player-nickname" name="nickname" maxlength="24" autocomplete="nickname" placeholder="Your tag" />
+          <label class="field-label" for="player-preferred-mode">Preferred hand mode</label>
+          <select id="player-preferred-mode" name="preferredMode" required>
+            <option value="6">Classic 0–6</option>
+            <option value="10">Extended 0–10</option>
+          </select>
+          <p id="welcome-status" class="account-status" aria-live="polite"></p>
+          <button id="player-register-submit" class="primary-button" type="submit">Continue to the match</button>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="profile-dialog" class="account-dialog profile-dialog" aria-labelledby="profile-title">
+      <div class="account-dialog-content">
+        <div class="profile-dialog-heading">
+          <div>
+            <p class="eyebrow">YOUR CAREER</p>
+            <h2 id="profile-title">My Profile &amp; Stats</h2>
+          </div>
+          <button id="profile-close" class="outline-button" type="button">Close</button>
+          <button id="profile-dialog-logout" class="outline-button" type="button">Logout / Switch Account</button>
+        </div>
+        <p id="profile-identity" class="profile-identity"></p>
+        <div class="profile-stat-grid">
+          <article><span>WINS</span><strong id="profile-wins">0</strong></article>
+          <article><span>LOSSES</span><strong id="profile-losses">0</strong></article>
+          <article><span>HIGH SCORE</span><strong id="profile-high-score">0</strong></article>
+          <article><span>WIN RATE</span><strong id="profile-win-rate">0%</strong></article>
+        </div>
+        <p id="profile-career-totals" class="profile-career-totals"></p>
+        <section class="profile-history-section" aria-labelledby="profile-history-title">
+          <div class="profile-history-heading">
+            <div><p class="eyebrow">YOUR SCOREBOOK</p><h3 id="profile-history-title">Head-to-Head &amp; Recent Matches</h3></div>
+          </div>
+          <div id="profile-match-history" class="profile-match-history" aria-live="polite"></div>
+        </section>
+      </div>
+    </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
     <script src="./app.js"></script>

@@ -2,7 +2,7 @@
 
 A mobile-first hand cricket game. Play Classic and Extended sign modes against
 the computer, or use private 1v1 rooms and 2v2, 3v3, or 5v5 team matches. Public
-player reviews are stored by the server.
+player reviews and registered player profiles are stored by the server.
 
 ## Run locally
 
@@ -39,3 +39,8 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   files. Sound effects can be enabled from the toss or gameplay screen.
 - Player reviews are shared through the server and persisted in `reviews.json`
   (up to 40 reviews).
+- Register or sign in with an email-based player profile to save career stats and
+  recent match history across devices. A profile can have one active session at
+  a time; sign-in uses the email as an account identifier and does not verify
+  email ownership. Player data and session tokens are kept in the server-only
+  `players.json` file, while the current session is cached in browser storage.

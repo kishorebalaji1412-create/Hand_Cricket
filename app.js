@@ -22,6 +22,148 @@ const randomSign = (max) => Math.floor(Math.random() * max) + 1;
 const randomGameSign = (max) => Math.floor(Math.random() * (max + 1));
 const oversText = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const currentInnings = () => state.innings[state.inningsIndex];
+const PLAYER_SESSION_KEY = "hand-cricket-player-session";
+let cachedPlayerSession = null;
+window.playerProfile = null;
+
+function readPlayerSessionCache() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAYER_SESSION_KEY) || "null");
+    return saved && typeof saved === "object" ? saved : null;
+  } catch (error) {
+    console.warn("Could not read the cached player profile.", error);
+    return null;
+  }
+}
+
+function savePlayerSessionCache(value) {
+  try {
+    localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(value));
+  } catch (error) {
+    console.error("Could not cache the player profile.", error);
+    toast("Your profile is active, but could not be cached on this device.");
+  }
+}
+
+function renderPlayerProfile(profile) {
+  const stats = profile.stats || {};
+  const matches = Array.isArray(profile.matches) ? profile.matches : [];
+  $("#profile-pill-name").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""}`;
+  $("#profile-pill").hidden = false;
+  $("#profile-logout").hidden = false;
+  $("#profile-identity").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""} · ${profile.email} · ${profile.preferredMode === 10 ? "Extended 0–10" : "Classic 0–6"}`;
+  $("#profile-wins").textContent = String(stats.wins || 0);
+  $("#profile-losses").textContent = String(stats.losses || 0);
+  $("#profile-high-score").textContent = `${stats.highestScore || 0}${stats.highestScoreNotOut ? "*" : ""}`;
+  $("#profile-win-rate").textContent = `${stats.matchesPlayed ? Math.round((stats.wins / stats.matchesPlayed) * 100) : 0}%`;
+  $("#profile-career-totals").textContent = `${stats.matchesPlayed || 0} matches · ${stats.totalRuns || 0} career runs · ${stats.totalWickets || 0} wickets · ${stats.draws || 0} draws`;
+  const history = $("#profile-match-history");
+  history.replaceChildren();
+  if (!matches.length) {
+    const empty = document.createElement("p");
+    empty.className = "profile-history-empty";
+    empty.textContent = "Your completed matches will appear here.";
+    history.append(empty);
+    return;
+  }
+  for (const match of matches) {
+    const item = document.createElement("article");
+    item.className = "profile-match-item";
+    const heading = document.createElement("div");
+    heading.className = "profile-match-heading";
+    const opponent = document.createElement("strong");
+    opponent.textContent = `vs ${match.opponent || "Opponent"}`;
+    const outcome = document.createElement("span");
+    outcome.className = `profile-outcome ${String(match.outcome || "DRAW").toLowerCase()}`;
+    outcome.textContent = match.outcome || "DRAW";
+    heading.append(opponent, outcome);
+    const score = document.createElement("p");
+    score.className = "profile-match-score";
+    score.textContent = match.score || "Score unavailable";
+    const details = document.createElement("p");
+    details.className = "profile-match-meta";
+    const date = new Date(match.playedAt);
+    const dateText = Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
+    details.textContent = `${match.mode || "MATCH"} · ${match.overs || "Overs unavailable"} · ${dateText}`;
+    item.append(heading, score, details);
+    history.append(item);
+  }
+}
+
+window.getStoredPlayerSession = () => {
+  cachedPlayerSession = readPlayerSessionCache();
+  if (!cachedPlayerSession?.email || !cachedPlayerSession?.sessionToken) return null;
+  return { email: cachedPlayerSession.email, sessionToken: cachedPlayerSession.sessionToken };
+};
+
+window.showPlayerRegistration = (message = "") => {
+  const dialog = $("#welcome-dialog");
+  const status = $("#welcome-status");
+  status.textContent = message;
+  const cachedProfile = cachedPlayerSession?.profile;
+  if (cachedProfile) {
+    $("#player-email").value = cachedProfile.email || cachedPlayerSession.email || "";
+    $("#player-name").value = cachedProfile.name || "";
+    $("#player-nickname").value = cachedProfile.nickname || "";
+    $("#player-preferred-mode").value = String(cachedProfile.preferredMode === 10 ? 10 : 6);
+  }
+  if (!dialog.open) dialog.showModal();
+};
+
+window.acceptPlayerSession = (profile, sessionToken) => {
+  window.playerProfile = profile;
+  cachedPlayerSession = { email: profile.email, sessionToken, profile };
+  savePlayerSessionCache(cachedPlayerSession);
+  renderPlayerProfile(profile);
+  $("#online-name").value = profile.name;
+  $("#team-name").value = profile.name;
+  const mode = $(`input[name="mode"][value="${profile.preferredMode === 10 ? 10 : 6}"]`);
+  if (mode) {
+    mode.checked = true;
+    updateSelectedControls();
+  }
+  $("#welcome-status").textContent = "";
+  if ($("#welcome-dialog").open) $("#welcome-dialog").close();
+  showScreen("home-screen");
+};
+
+window.updatePlayerProfile = (profile) => {
+  if (!profile || profile.email !== window.playerProfile?.email) return;
+  window.playerProfile = profile;
+  cachedPlayerSession = { ...(cachedPlayerSession || {}), email: profile.email, profile };
+  savePlayerSessionCache(cachedPlayerSession);
+  renderPlayerProfile(profile);
+};
+
+window.clearPlayerSession = ({ preserveProfile = false } = {}) => {
+  const cached = cachedPlayerSession || readPlayerSessionCache();
+  cachedPlayerSession = preserveProfile && cached?.profile ? {
+    email: cached.email,
+    profile: cached.profile,
+    sessionToken: null,
+  } : null;
+  try {
+    if (cachedPlayerSession) localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(cachedPlayerSession));
+    else localStorage.removeItem(PLAYER_SESSION_KEY);
+  } catch (error) {
+    console.error("Could not clear the cached player session.", error);
+  }
+  window.playerProfile = null;
+  $("#profile-pill").hidden = true;
+  $("#profile-logout").hidden = true;
+};
+
+window.handlePlayerAuthError = ({ code, message } = {}) => {
+  if (code === "SESSION_INVALID") window.clearPlayerSession({ preserveProfile: true });
+  window.showPlayerRegistration(message || "Sign in to continue.");
+  $("#player-register-submit").disabled = false;
+};
+
+window.handlePlayerLogout = () => {
+  window.clearPlayerSession();
+  $("#profile-dialog").close();
+  window.showPlayerRegistration("You have been signed out. Sign in or switch accounts to continue.");
+};
 
 function showScreen(id) {
   for (const screen of screens) {
@@ -494,6 +636,20 @@ function finishMatch() {
     row.append(team, score, overs, rate);
     scorecard.append(row);
   }
+  const playerInnings = state.innings.find((innings) => innings.batter === "you");
+  const computerInnings = state.innings.find((innings) => innings.batter === "computer");
+  if (playerInnings && computerInnings) {
+    window.reportSoloMatch?.({
+      matchId: window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      opponent: `Computer (${state.difficulty[0].toUpperCase()}${state.difficulty.slice(1)})`,
+      userScore: { runs: playerInnings.runs, wickets: playerInnings.wickets, balls: playerInnings.balls },
+      opponentScore: { runs: computerInnings.runs, wickets: computerInnings.wickets, balls: computerInnings.balls },
+      runs: playerInnings.runs,
+      wickets: computerInnings.wickets,
+      highScore: playerInnings.runs,
+      overs: Number.isFinite(state.oversLimit) ? state.oversLimit : "unlimited",
+    });
+  }
   showScreen("summary-screen");
 }
 
@@ -570,6 +726,30 @@ function postReview(event) {
 document.addEventListener("change", (event) => {
   if (event.target.matches('input[type="radio"]')) updateSelectedControls();
 });
+$("#player-registration-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const fields = new FormData(event.currentTarget);
+  const credentials = {
+    email: String(fields.get("email") || "").trim().toLowerCase(),
+    name: String(fields.get("name") || "").trim(),
+    nickname: String(fields.get("nickname") || "").trim(),
+    preferredMode: Number(fields.get("preferredMode")),
+  };
+  $("#player-email").value = credentials.email;
+  $("#player-register-submit").disabled = true;
+  $("#welcome-status").textContent = "Signing in and restoring your profile…";
+  if (!window.requestPlayerAuthentication?.(credentials)) {
+    $("#player-register-submit").disabled = false;
+    $("#welcome-status").textContent = "The player server is unavailable. Try again when reconnected.";
+  }
+});
+$("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
+$("#profile-pill").addEventListener("click", () => {
+  if (window.playerProfile && !$("#profile-dialog").open) $("#profile-dialog").showModal();
+});
+$("#profile-close").addEventListener("click", () => $("#profile-dialog").close());
+$("#profile-logout").addEventListener("click", () => window.logoutPlayerSession?.());
+$("#profile-dialog-logout").addEventListener("click", () => window.logoutPlayerSession?.());
 $("#start-match").addEventListener("click", startMatch);
 $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);

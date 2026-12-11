@@ -4,6 +4,7 @@ const express = require("express");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const { Server } = require("socket.io");
 
 const app = express();
@@ -11,7 +12,9 @@ const server = http.createServer(app);
 const io = new Server(server);
 const PORT = Number(process.env.PORT) || 8000;
 const REVIEWS_PATH = path.join(__dirname, "reviews.json");
+const PLAYERS_PATH = path.join(__dirname, "players.json");
 const rooms = new Map();
+const activeSessions = new Map();
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 app.use(express.json({ limit: "2kb" }));
@@ -69,8 +72,80 @@ function makeCode() {
   return code;
 }
 
-function cleanName(value) {
-  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 24) : "";
+function normalizeEmail(value) {
+  if (typeof value !== "string") return "";
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+}
+
+function loadPlayers() {
+  try {
+    const players = JSON.parse(fs.readFileSync(PLAYERS_PATH, "utf8"));
+    if (!players || typeof players !== "object" || Array.isArray(players)) {
+      throw new Error("Player data must be an object keyed by email.");
+    }
+    return players;
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+function savePlayers(players) {
+  const temporaryPath = `${PLAYERS_PATH}.tmp`;
+  fs.writeFileSync(temporaryPath, `${JSON.stringify(players, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(temporaryPath, PLAYERS_PATH);
+}
+
+function emptyPlayerStats() {
+  return {
+    matchesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    highestScore: 0,
+    highestScoreNotOut: false,
+    totalRuns: 0,
+    totalWickets: 0,
+  };
+}
+
+function publicPlayer(player) {
+  return {
+    email: player.email,
+    name: player.name,
+    nickname: player.nickname || "",
+    preferredMode: player.preferredMode === 10 ? 10 : 6,
+    stats: { ...emptyPlayerStats(), ...player.stats },
+    matches: Array.isArray(player.matches) ? player.matches.slice(0, 100) : [],
+  };
+}
+
+function sessionMatches(savedToken, suppliedToken) {
+  if (typeof savedToken !== "string" || typeof suppliedToken !== "string") return false;
+  const saved = Buffer.from(savedToken);
+  const supplied = Buffer.from(suppliedToken);
+  return saved.length === supplied.length && crypto.timingSafeEqual(saved, supplied);
+}
+
+function sendAuthError(socket, code, message) {
+  socket.emit("auth:error", { code, message });
+}
+
+function authenticatePlayer(socket, email, player, sessionToken) {
+  socket.data.authenticatedEmail = email;
+  socket.data.sessionToken = sessionToken;
+  socket.data.playerProfile = publicPlayer(player);
+  activeSessions.set(email, { socketId: socket.id, sessionToken });
+  socket.emit("auth:success", { profile: socket.data.playerProfile, sessionToken });
+}
+
+function sessionIsActive(email, socket) {
+  const active = activeSessions.get(email);
+  if (!active || active.socketId === socket.id) return false;
+  if (io.sockets.sockets.has(active.socketId)) return true;
+  activeSessions.delete(email);
+  return false;
 }
 
 function teamPlayers(room, team) {
@@ -168,7 +243,102 @@ function sendError(socket, message) {
   socket.emit("app:error", message);
 }
 
+function requirePlayerSession(socket) {
+  if (socket.data.authenticatedEmail && socket.data.playerProfile) return true;
+  sendAuthError(socket, "AUTH_REQUIRED", "Sign in before creating or joining a match.");
+  return false;
+}
+
+function registerOrSignIn(socket, data = {}) {
+  if (socket.data.authenticatedEmail) {
+    return sendAuthError(socket, "ALREADY_SIGNED_IN", "Log out before switching accounts.");
+  }
+  const email = normalizeEmail(data.email);
+  const name = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
+  const nickname = typeof data.nickname === "string" ? data.nickname.trim().replace(/\s+/g, " ") : "";
+  const preferredMode = Number(data.preferredMode);
+  if (!email || !name || name.length > 40 || nickname.length > 24 || ![6, 10].includes(preferredMode)) {
+    return sendAuthError(socket, "INVALID_PROFILE", "Enter a valid email, player name, optional nickname, and hand mode.");
+  }
+  if (sessionIsActive(email, socket)) {
+    return sendAuthError(socket, "SESSION_ACTIVE", "This email is currently active in another session.");
+  }
+
+  try {
+    const players = loadPlayers();
+    const player = players[email] || {
+      email,
+      stats: emptyPlayerStats(),
+      matches: [],
+    };
+    player.name = name;
+    player.nickname = nickname;
+    player.preferredMode = preferredMode;
+    player.stats = { ...emptyPlayerStats(), ...player.stats };
+    player.matches = Array.isArray(player.matches) ? player.matches.slice(0, 100) : [];
+    const sessionToken = crypto.randomBytes(32).toString("base64url");
+    player.sessionToken = sessionToken;
+    players[email] = player;
+    savePlayers(players);
+    authenticatePlayer(socket, email, player, sessionToken);
+  } catch (error) {
+    console.error("Could not register or sign in player.", error);
+    sendAuthError(socket, "STORAGE_ERROR", "Player registration is temporarily unavailable.");
+  }
+}
+
+function resumePlayerSession(socket, data = {}) {
+  if (socket.data.authenticatedEmail) return;
+  const email = normalizeEmail(data.email);
+  if (!email || typeof data.sessionToken !== "string") {
+    return sendAuthError(socket, "SESSION_INVALID", "Sign in to restore your player profile.");
+  }
+  if (sessionIsActive(email, socket)) {
+    return sendAuthError(socket, "SESSION_ACTIVE", "This email is currently active in another session.");
+  }
+  try {
+    const players = loadPlayers();
+    const player = players[email];
+    if (!player || !sessionMatches(player.sessionToken, data.sessionToken)) {
+      return sendAuthError(socket, "SESSION_INVALID", "Your saved session expired. Sign in again.");
+    }
+    authenticatePlayer(socket, email, player, player.sessionToken);
+  } catch (error) {
+    console.error("Could not restore player session.", error);
+    sendAuthError(socket, "STORAGE_ERROR", "Player profile is temporarily unavailable.");
+  }
+}
+
+function logoutPlayer(socket) {
+  const email = socket.data.authenticatedEmail;
+  if (!email) return socket.emit("auth:logged-out");
+  try {
+    const players = loadPlayers();
+    const player = players[email];
+    if (player && sessionMatches(player.sessionToken, socket.data.sessionToken)) {
+      player.sessionToken = null;
+      savePlayers(players);
+    }
+    if (activeSessions.get(email)?.socketId === socket.id) activeSessions.delete(email);
+    delete socket.data.authenticatedEmail;
+    delete socket.data.sessionToken;
+    delete socket.data.playerProfile;
+    socket.emit("auth:logged-out");
+  } catch (error) {
+    console.error("Could not release player session.", error);
+    sendAuthError(socket, "STORAGE_ERROR", "Your session could not be released. Try again.");
+  }
+}
+
 function makeInnings(battingTeam, bowlingTeam, room) {
+  const battingStats = Object.fromEntries(teamPlayers(room, battingTeam).map((player) => [
+    player.id,
+    { runs: 0, wickets: 0, balls: 0 },
+  ]));
+  const bowlingStats = Object.fromEntries(teamPlayers(room, bowlingTeam).map((player) => [
+    player.id,
+    { wickets: 0 },
+  ]));
   return {
     battingTeam,
     bowlingTeam,
@@ -178,9 +348,146 @@ function makeInnings(battingTeam, bowlingTeam, room) {
     batterIndex: 0,
     bowlerIndex: 0,
     dismissed: [],
+    battingStats,
+    bowlingStats,
     wicketLimit: room.mode === "team" ? room.teamSize - 1 : room.wicketLimit,
     complete: false,
   };
+}
+
+function scoreIsValid(score) {
+  return score && Number.isInteger(score.runs) && score.runs >= 0 && score.runs <= 100000 &&
+    Number.isInteger(score.wickets) && score.wickets >= 0 && score.wickets <= 50 &&
+    Number.isInteger(score.balls) && score.balls >= 0 && score.balls <= 10000;
+}
+
+function updateCareerRecord(player, match) {
+  player.stats = { ...emptyPlayerStats(), ...player.stats };
+  player.matches = Array.isArray(player.matches) ? player.matches : [];
+  if (player.matches.some((entry) => entry.id === match.id)) return false;
+  player.stats.matchesPlayed += 1;
+  if (match.outcome === "WON") player.stats.wins += 1;
+  else if (match.outcome === "LOST") player.stats.losses += 1;
+  else player.stats.draws += 1;
+  player.stats.totalRuns += match.runs;
+  player.stats.totalWickets += match.wickets;
+  if (match.highScore > player.stats.highestScore) {
+    player.stats.highestScore = match.highScore;
+    player.stats.highestScoreNotOut = match.highScoreNotOut;
+  } else if (match.highScore === player.stats.highestScore && match.highScoreNotOut) {
+    player.stats.highestScoreNotOut = true;
+  }
+  player.matches.unshift({
+    id: match.id,
+    opponent: match.opponent,
+    score: match.score,
+    outcome: match.outcome,
+    overs: match.overs,
+    playedAt: match.playedAt,
+    mode: match.mode,
+  });
+  player.matches = player.matches.slice(0, 100);
+  return true;
+}
+
+function formatOvers(value) {
+  return value === "unlimited" ? "Unlimited" : `${value} over${value === 1 ? "" : "s"}`;
+}
+
+function recordSoloMatch(socket, data = {}) {
+  const email = socket.data.authenticatedEmail;
+  if (!email) return sendAuthError(socket, "AUTH_REQUIRED", "Sign in before saving career stats.");
+  if (
+    typeof data.matchId !== "string" || data.matchId.length < 8 || data.matchId.length > 80 ||
+    typeof data.opponent !== "string" || !data.opponent.trim() || data.opponent.length > 60 ||
+    !scoreIsValid(data.userScore) || !scoreIsValid(data.opponentScore) ||
+    !Number.isInteger(data.runs) || data.runs < 0 || data.runs > data.userScore.runs ||
+    !Number.isInteger(data.wickets) || data.wickets < 0 || data.wickets > data.opponentScore.wickets ||
+    !Number.isInteger(data.highScore) || data.highScore < 0 || data.highScore > data.userScore.runs ||
+    !(data.overs === "unlimited" || (Number.isInteger(data.overs) && data.overs >= 1 && data.overs <= 10))
+  ) {
+    return sendAuthError(socket, "INVALID_MATCH", "This match result could not be saved.");
+  }
+  try {
+    const players = loadPlayers();
+    const player = players[email];
+    if (!player || !sessionMatches(player.sessionToken, socket.data.sessionToken)) {
+      return sendAuthError(socket, "SESSION_INVALID", "Sign in again before saving career stats.");
+    }
+    const ownScore = data.userScore;
+    const opponentScore = data.opponentScore;
+    const outcome = ownScore.runs > opponentScore.runs ? "WON" : ownScore.runs < opponentScore.runs ? "LOST" : "DRAW";
+    const match = {
+      id: data.matchId,
+      opponent: data.opponent.trim().slice(0, 60),
+      score: `${ownScore.runs}/${ownScore.wickets} vs ${opponentScore.runs}/${opponentScore.wickets}`,
+      outcome,
+      overs: formatOvers(data.overs),
+      playedAt: new Date().toISOString(),
+      mode: "VS COMPUTER",
+      runs: data.runs,
+      wickets: data.wickets,
+      highScore: data.highScore,
+      highScoreNotOut: ownScore.wickets === 0,
+    };
+    if (updateCareerRecord(player, match)) {
+      savePlayers(players);
+      socket.emit("career:updated", publicPlayer(player));
+    }
+  } catch (error) {
+    console.error("Could not save solo career match.", error);
+    socket.emit("career:error", "Career stats could not be saved.");
+  }
+}
+
+function recordRoomMatches(room) {
+  if (room.careerRecorded) return;
+  room.careerRecorded = true;
+  try {
+    const players = loadPlayers();
+    const humanPlayers = [...room.players.values()].filter((player) => !player.bot && player.email);
+    const matchId = crypto.randomUUID();
+    for (const player of humanPlayers) {
+      const opponentTeam = player.team === "A" ? "B" : "A";
+      const ownInnings = room.innings.find((innings) => innings.battingTeam === player.team);
+      const opponentInnings = room.innings.find((innings) => innings.battingTeam === opponentTeam);
+      const account = players[player.email];
+      if (!ownInnings || !opponentInnings || !account) continue;
+      const opponents = teamPlayers(room, opponentTeam).map((opponent) => opponent.name);
+      const opponent = room.mode === "team"
+        ? `Team ${opponentTeam} · ${opponents.join(", ")}`
+        : opponents[0] || `Player ${opponentTeam}`;
+      const result = room.winner === "draw" ? "DRAW" : room.winner === player.team ? "WON" : "LOST";
+      const runs = room.innings.reduce((total, innings) => total + (innings.battingStats[player.id]?.runs || 0), 0);
+      const wickets = room.innings.reduce((total, innings) => total + (innings.bowlingStats[player.id]?.wickets || 0), 0);
+      const battingScores = room.innings.map((innings) => innings.battingStats[player.id]).filter(Boolean);
+      const highScore = Math.max(0, ...battingScores.map((score) => score.runs));
+      const highScoreNotOut = battingScores.some((score) => score.runs === highScore && score.wickets === 0);
+      updateCareerRecord(account, {
+        id: matchId,
+        opponent,
+        score: `${ownInnings.runs}/${ownInnings.wickets} vs ${opponentInnings.runs}/${opponentInnings.wickets}`,
+        outcome: result,
+        overs: formatOvers(room.oversLimit),
+        playedAt: new Date().toISOString(),
+        mode: room.mode === "team" ? "TEAM MATCH" : "ONLINE 1V1",
+        runs,
+        wickets,
+        highScore,
+        highScoreNotOut,
+      });
+    }
+    savePlayers(players);
+    for (const player of humanPlayers) {
+      const account = players[player.email];
+      if (account) io.to(player.id).emit("career:updated", publicPlayer(account));
+    }
+  } catch (error) {
+    console.error("Could not save multiplayer career match.", error);
+    for (const player of room.players.values()) {
+      if (!player.bot) io.to(player.id).emit("career:error", "Career stats could not be saved.");
+    }
+  }
 }
 
 function startMatch(room) {
@@ -384,11 +691,16 @@ function resolveTurn(room) {
   const zeroMirror = batterSign === 0 && bowlerSign !== 0;
   const runs = out ? 0 : zeroMirror ? bowlerSign : batterSign;
   innings.balls += 1;
+  const batterStats = innings.battingStats[turn.batter.id];
+  if (batterStats) batterStats.balls += 1;
   if (out) {
     innings.wickets += 1;
+    if (batterStats) batterStats.wickets += 1;
+    if (innings.bowlingStats[turn.bowler.id]) innings.bowlingStats[turn.bowler.id].wickets += 1;
     if (room.mode === "team") innings.dismissed.push(turn.batter.id);
   } else {
     innings.runs += runs;
+    if (batterStats) batterStats.runs += runs;
   }
   if (room.mode === "team" && innings.balls % 6 === 0) {
     innings.bowlerIndex = (innings.bowlerIndex + 1) % teamPlayers(room, innings.bowlingTeam).length;
@@ -434,6 +746,7 @@ function finishInnings(room) {
   room.phase = "finished";
   room.winner = second.runs > first.runs ? second.battingTeam : second.runs < first.runs ? first.battingTeam : "draw";
   room.turn = null;
+  recordRoomMatches(room);
   sendRoomState(room);
   io.to(room.code).emit("match:finished", { winner: room.winner, innings: room.innings });
 }
@@ -475,8 +788,9 @@ function replaceTeamPlayerWithBot(room, socketId) {
 }
 
 function makeRoom(socket, data) {
-  const name = cleanName(data?.name);
-  if (!name) return sendError(socket, "Enter your name before creating a room.");
+  if (!requirePlayerSession(socket)) return;
+  const { name: playerName, nickname } = socket.data.playerProfile;
+  const name = nickname ? `${playerName} ${nickname}` : playerName;
   const mode = data.mode === "team" ? "team" : "online";
   const teamSize = mode === "team" && [2, 3, 5].includes(Number(data.teamSize)) ? Number(data.teamSize) : 2;
   const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
@@ -489,7 +803,15 @@ function makeRoom(socket, data) {
     code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
     phase: "lobby", players: new Map(), hostId: socket.id, innings: [], inningsIndex: 0, target: null, winner: null,
   };
-  room.players.set(socket.id, { id: socket.id, name, team, bot: false, connected: true, order: 0 });
+  room.players.set(socket.id, {
+    id: socket.id,
+    name,
+    email: socket.data.authenticatedEmail,
+    team,
+    bot: false,
+    connected: true,
+    order: 0,
+  });
   rooms.set(code, room);
   socket.join(code);
   socket.data.roomCode = code;
@@ -498,15 +820,24 @@ function makeRoom(socket, data) {
 }
 
 function joinRoom(socket, data) {
+  if (!requirePlayerSession(socket)) return;
   const code = String(data?.code || "").trim().toUpperCase();
   const room = rooms.get(code);
-  const name = cleanName(data?.name);
-  if (!name) return sendError(socket, "Enter your name before joining a room.");
+  const { name: playerName, nickname } = socket.data.playerProfile;
+  const name = nickname ? `${playerName} ${nickname}` : playerName;
   if (!room || room.phase !== "lobby") return sendError(socket, "That room is unavailable or the match has already started.");
   if (room.players.size >= (room.mode === "team" ? room.teamSize * 2 : 2)) return sendError(socket, "That room is full.");
   let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : data.team === "B" ? "B" : "A";
   if (room.mode === "team" && teamPlayers(room, team).length >= room.teamSize) return sendError(socket, `Team ${team} is full. Choose the other team.`);
-  const player = { id: socket.id, name, team, bot: false, connected: true, order: teamPlayers(room, team).length };
+  const player = {
+    id: socket.id,
+    name,
+    email: socket.data.authenticatedEmail,
+    team,
+    bot: false,
+    connected: true,
+    order: teamPlayers(room, team).length,
+  };
   room.players.set(socket.id, player);
   socket.join(code);
   socket.data.roomCode = code;
@@ -517,9 +848,14 @@ function joinRoom(socket, data) {
 }
 
 io.on("connection", (socket) => {
+  socket.on("auth:register", (data) => registerOrSignIn(socket, data));
+  socket.on("auth:resume", (data) => resumePlayerSession(socket, data));
+  socket.on("auth:logout", () => logoutPlayer(socket));
+  socket.on("career:solo-match", (data) => recordSoloMatch(socket, data));
   socket.on("room:create", (data = {}) => makeRoom(socket, data));
   socket.on("room:join", (data = {}) => joinRoom(socket, data));
   socket.on("room:fill-bots", () => {
+    if (!requirePlayerSession(socket)) return;
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.mode !== "team" || room.phase !== "lobby" || room.hostId !== socket.id) {
       return sendError(socket, "Only the room creator can fill team slots.");
@@ -529,12 +865,24 @@ io.on("connection", (socket) => {
     }
     startMatch(room);
   });
-  socket.on("room:rematch", () => acceptRematch(rooms.get(socket.data.roomCode), socket));
-  socket.on("room:rematch-setup", (overs) => startRematchToss(rooms.get(socket.data.roomCode), socket, Number(overs)));
-  socket.on("toss:call", (call) => tossCall(rooms.get(socket.data.roomCode), socket, call));
-  socket.on("toss:lock", (data) => tossLock(rooms.get(socket.data.roomCode), socket, data));
-  socket.on("toss:choice", (choice) => chooseInnings(rooms.get(socket.data.roomCode), socket.id, choice));
-  socket.on("turn:lock", (sign) => lockMove(rooms.get(socket.data.roomCode), socket, sign));
+  socket.on("room:rematch", () => {
+    if (requirePlayerSession(socket)) acceptRematch(rooms.get(socket.data.roomCode), socket);
+  });
+  socket.on("room:rematch-setup", (overs) => {
+    if (requirePlayerSession(socket)) startRematchToss(rooms.get(socket.data.roomCode), socket, Number(overs));
+  });
+  socket.on("toss:call", (call) => {
+    if (requirePlayerSession(socket)) tossCall(rooms.get(socket.data.roomCode), socket, call);
+  });
+  socket.on("toss:lock", (data) => {
+    if (requirePlayerSession(socket)) tossLock(rooms.get(socket.data.roomCode), socket, data);
+  });
+  socket.on("toss:choice", (choice) => {
+    if (requirePlayerSession(socket)) chooseInnings(rooms.get(socket.data.roomCode), socket.id, choice);
+  });
+  socket.on("turn:lock", (sign) => {
+    if (requirePlayerSession(socket)) lockMove(rooms.get(socket.data.roomCode), socket, sign);
+  });
   socket.on("room:leave", () => {
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
@@ -570,6 +918,8 @@ io.on("connection", (socket) => {
     }
   });
   socket.on("disconnect", () => {
+    const email = socket.data.authenticatedEmail;
+    if (email && activeSessions.get(email)?.socketId === socket.id) activeSessions.delete(email);
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
     const player = room.players.get(socket.id);

@@ -4,8 +4,10 @@ window.phase2HandlesReviews = true;
 
 const mp$ = (selector) => document.querySelector(selector);
 const mpSocket = io();
+const roomFromInvite = new URLSearchParams(window.location.search).get("room");
 let activeRoom = null;
 let inviteLink = "";
+let inviteJoinRequested = false;
 let moveRole = null;
 let moveLocked = false;
 let tossLocked = false;
@@ -15,6 +17,36 @@ let tossChoiceSent = false;
 let turnEndsAt = 0;
 let countdownTimer = 0;
 let lastTurn = null;
+
+window.requestPlayerAuthentication = (credentials) => {
+  if (!mpSocket.connected) return false;
+  mpSocket.emit("auth:register", credentials);
+  return true;
+};
+
+window.reportSoloMatch = (match) => {
+  if (!window.playerProfile || !mpSocket.connected) {
+    mpToast("Your match finished, but career stats could not be synced.");
+    return;
+  }
+  mpSocket.emit("career:solo-match", match);
+};
+
+window.logoutPlayerSession = () => {
+  if (!mpSocket.connected) {
+    mpToast("Reconnect to the player server before signing out.");
+    return;
+  }
+  if (activeRoom) {
+    mpSocket.emit("room:leave");
+    activeRoom = null;
+    inviteLink = "";
+    lastTurn = null;
+    window.clearInterval(countdownTimer);
+    window.showScreen("home-screen");
+  }
+  mpSocket.emit("auth:logout");
+};
 
 function mpToast(message) {
   if (typeof window.toast === "function") window.toast(message);
@@ -444,11 +476,37 @@ async function mpLoadReviews() {
 
 mpSocket.on("connect", () => {
   mp$("#mp-status").textContent = "Create a room or join with a friend's five-character code.";
+  const savedSession = window.getStoredPlayerSession?.();
+  if (savedSession) mpSocket.emit("auth:resume", savedSession);
+  else window.showPlayerRegistration?.();
 });
 mpSocket.on("connect_error", (error) => {
   console.error("Could not connect to the multiplayer server.", error);
   mp$("#mp-status").textContent = "The multiplayer server is unavailable. Vs Computer still works.";
+  if (!window.playerProfile) window.showPlayerRegistration?.("Connect to the player server to sign in or register.");
 });
+mpSocket.on("auth:success", ({ profile, sessionToken }) => {
+  window.acceptPlayerSession?.(profile, sessionToken);
+  if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite) && !inviteJoinRequested) {
+    inviteJoinRequested = true;
+    const code = roomFromInvite.toUpperCase();
+    mp$("#online-room-code").value = code;
+    mpSocket.emit("room:join", { code, name: profile.name, origin: window.location.origin });
+  }
+});
+mpSocket.on("auth:error", (error) => {
+  window.handlePlayerAuthError?.(error);
+});
+mpSocket.on("auth:logged-out", () => {
+  activeRoom = null;
+  inviteLink = "";
+  lastTurn = null;
+  window.handlePlayerLogout?.();
+});
+mpSocket.on("career:updated", (profile) => {
+  window.updatePlayerProfile?.(profile);
+});
+mpSocket.on("career:error", (message) => mpToast(message));
 mpSocket.on("app:error", (message) => {
   mpToast(message);
   mp$("#mp-rematch-start").disabled = false;
@@ -627,7 +685,6 @@ mp$("#review-form").addEventListener("submit", async (event) => {
   }
 });
 
-const roomFromInvite = new URLSearchParams(window.location.search).get("room");
 if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite)) {
   mp$("#online-room-code").value = roomFromInvite.toUpperCase();
   mp$("#mp-status").textContent = "Invite code filled in. Enter your name and join the room.";
