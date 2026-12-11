@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#123c8c" />
+    <meta
+      name="description"
+      content="Play hand cricket against the computer. Choose your signs, call the toss, and chase the target."
+    />
+    <title>Hand Cricket — The crease is yours</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Hand Cricket home">
+          <span class="brand-mark" aria-hidden="true">HC</span>
+          <span>HAND<span class="brand-light">CRICKET</span></span>
+        </a>
+        <span class="topbar-note"><span class="live-dot"></span> YOUR STADIUM IS OPEN</span>
+      </header>
+
+      <main>
+        <section id="home-screen" class="screen active" aria-labelledby="home-title">
+          <div class="hero">
+            <div class="hero-copy">
+              <p class="eyebrow"><span class="eyebrow-line"></span> THE CLASSIC, REIMAGINED</p>
+              <h1 id="home-title">The crease<br />is <span>yours.</span></h1>
+              <p class="hero-description">
+                Pick your signs. Read the bowler. Make every run count.
+                Your next great innings starts here.
+              </p>
+              <div class="hero-stats" aria-label="Game highlights">
+                <div><strong>00—10</strong><span>HAND SIGNS</span></div>
+                <span class="stat-divider"></span>
+                <div><strong>3 LEVELS</strong><span>OF COMPUTER AI</span></div>
+              </div>
+            </div>
+
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-orbit orbit-one"></div>
+              <div class="art-orbit orbit-two"></div>
+              <div class="art-sun"></div>
+              <div class="art-score">INNINGS<br /><strong>01</strong></div>
+              <div class="art-hand">
+                <img id="hero-hand" class="hand-image hero-hand-image" alt="" />
+                <span id="hero-sign-number" class="art-number">00</span>
+              </div>
+              <div class="art-caption"><span class="caption-dot"></span> IT'S GAME ON</div>
+            </div>
+          </div>
+
+          <section class="setup-card" aria-labelledby="setup-title">
+            <div class="setup-heading">
+              <div>
+                <p class="eyebrow">BEFORE YOU WALK OUT</p>
+                <h2 id="setup-title">Set up your match</h2>
+              </div>
+              <span class="setup-step">01 <span>/ 01</span></span>
+            </div>
+
+            <div class="setup-grid">
+              <fieldset class="option-group">
+                <legend><span class="option-index">01</span> Hand sign mode</legend>
+                <div class="segmented-control">
+                  <label class="segment selected">
+                    <input type="radio" name="mode" value="6" checked />
+                    <span>Classic <small>0—6</small></span>
+                  </label>
+                  <label class="segment">
+                    <input type="radio" name="mode" value="10" />
+                    <span>Extended <small>0—10</small></span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset class="option-group">
+                <legend><span class="option-index">02</span> Overs</legend>
+                <div class="choice-row">
+                  <label class="choice-chip selected"><input type="radio" name="overs" value="1" checked /><span>1</span></label>
+                  <label class="choice-chip"><input type="radio" name="overs" value="2" /><span>2</span></label>
+                  <label class="choice-chip"><input type="radio" name="overs" value="5" /><span>5</span></label>
+                  <label class="choice-chip choice-unlimited"><input type="radio" name="overs" value="unlimited" /><span>Unlimited</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="option-group">
+                <legend><span class="option-index">03</span> Wickets</legend>
+                <div class="choice-row">
+                  <label class="choice-chip selected"><input type="radio" name="wickets" value="1" checked /><span>1</span></label>
+                  <label class="choice-chip"><input type="radio" name="wickets" value="3" /><span>3</span></label>
+                  <label class="choice-chip"><input type="radio" name="wickets" value="5" /><span>5</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="option-group">
+                <legend><span class="option-index">04</span> Computer difficulty</legend>
+                <div class="choice-row difficulty-row">
+                  <label class="choice-chip selected"><input type="radio" name="difficulty" value="easy" checked /><span>Easy</span></label>
+                  <label class="choice-chip"><input type="radio" name="difficulty" value="medium" /><span>Medium</span></label>
+                  <label class="choice-chip"><input type="radio" name="difficulty" value="hard" /><span>Hard</span></label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="setup-footer">
+              <span><span class="tip-icon">✳</span> No two innings are ever the same.</span>
+              <button id="start-match" class="primary-button">Set up the toss <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+
+          <section class="reviews-section" aria-labelledby="reviews-title">
+            <details class="reviews-drawer">
+              <summary>
+                <span>
+                  <span class="eyebrow">FROM THE PAVILION</span>
+                  <strong id="reviews-title">Player reviews</strong>
+                  <span id="review-count" class="review-count">0 reviews</span>
+                </span>
+                <span class="drawer-toggle" aria-hidden="true">+</span>
+              </summary>
+              <div class="reviews-content">
+                <div id="review-list" class="review-list" aria-live="polite"></div>
+                <form id="review-form" class="review-form">
+                  <h3>Leave a review</h3>
+                  <label class="field-label" for="review-name">Your name</label>
+                  <input id="review-name" name="name" maxlength="40" placeholder="How should we call you?" required />
+                  <label class="field-label" for="review-rating">Your rating</label>
+                  <select id="review-rating" name="rating" required>
+                    <option value="5">★★★★★ — Loved it</option>
+                    <option value="4">★★★★☆ — Really good</option>
+                    <option value="3">★★★☆☆ — It's alright</option>
+                    <option value="2">★★☆☆☆ — Could be better</option>
+                    <option value="1">★☆☆☆☆ — Not for me</option>
+                  </select>
+                  <label class="field-label" for="review-comment">Your review</label>
+                  <textarea id="review-comment" name="comment" rows="3" maxlength="400" placeholder="What did you think of the game?" required></textarea>
+                  <button class="secondary-button" type="submit">Post your review <span aria-hidden="true">↗</span></button>
+                  <p class="storage-note">Reviews are saved on this device.</p>
+                </form>
+              </div>
+            </details>
+          </section>
+        </section>
+
+        <section id="toss-screen" class="screen" aria-labelledby="toss-title" hidden>
+          <div class="game-topline">
+            <button class="text-button back-button" data-screen="home-screen">← Match setup</button>
+            <span class="match-tag"><span class="live-dot"></span> THE TOSS</span>
+            <button id="toss-sound-toggle" class="sound-button" aria-pressed="false" aria-label="Turn sound effects on">◖)) <span>Sound off</span></button>
+          </div>
+          <div class="game-heading">
+            <p class="eyebrow">EVERY GREAT MATCH STARTS SOMEWHERE</p>
+            <h1 id="toss-title">Call it in the air.</h1>
+            <p>Choose odd or even, then pick your toss sign.</p>
+          </div>
+          <div class="toss-card">
+            <div class="toss-call">
+              <span class="toss-label">YOUR CALL</span>
+              <div class="segmented-control toss-segmented">
+                <label class="segment selected"><input type="radio" name="call" value="odd" checked /><span>Odd</span></label>
+                <label class="segment"><input type="radio" name="call" value="even" /><span>Even</span></label>
+              </div>
+            </div>
+            <div id="toss-arena" class="battle-arena toss-arena" role="group" aria-label="Toss battlefield">
+              <div class="arena-side arena-opponent">
+                <span class="arena-role">COMPUTER</span>
+                <div id="toss-ai-hand" class="arena-hand opponent-hand" aria-label="Computer holds a ready fist"></div>
+              </div>
+              <div class="arena-midline" aria-hidden="true"></div>
+              <div id="toss-center" class="arena-callout" aria-live="polite">READY?</div>
+              <div class="arena-side arena-you">
+                <div id="toss-player-hand" class="arena-hand" aria-label="You hold a ready fist"></div>
+                <span class="arena-role">YOU</span>
+              </div>
+            </div>
+            <p class="toss-prompt dock-prompt">Choose your hand sign</p>
+            <div id="toss-choices" class="gesture-grid compact-grid control-dock"></div>
+            <p id="toss-message" class="game-message" aria-live="polite">Call odd or even and choose your sign to flip the coin.</p>
+            <div id="toss-actions" class="action-row"></div>
+          </div>
+        </section>
+
+        <section id="game-screen" class="screen" aria-labelledby="game-title" hidden>
+          <div class="game-topline">
+            <button class="text-button back-button" data-screen="home-screen">← New match</button>
+            <span class="match-tag"><span class="live-dot"></span> VS COMPUTER</span>
+            <button id="game-sound-toggle" class="sound-button" aria-pressed="false" aria-label="Turn sound effects on">◖)) <span>Sound off</span></button>
+          </div>
+          <div class="game-heading compact-heading">
+            <p id="innings-label" class="eyebrow">FIRST INNINGS</p>
+            <h1 id="game-title">Your innings.</h1>
+            <p id="game-subtitle">Choose your hand sign. Make it count.</p>
+          </div>
+          <div class="scoreboard" aria-label="Live scoreboard">
+            <div class="score-main">
+              <span id="batting-name" class="score-team">YOU</span>
+              <div class="score-total"><strong id="score-runs">0</strong><span>/ <span id="score-wickets">0</span></span></div>
+              <span id="score-overs" class="overs-label">0.0 overs</span>
+            </div>
+            <div class="score-stat"><span>OVERS</span><strong id="overs-display">0.0</strong><small id="overs-limit">of 1</small></div>
+            <div class="score-stat"><span>RUN RATE</span><strong id="run-rate">0.00</strong><small>runs / over</small></div>
+            <div id="target-stat" class="score-stat target-stat" hidden><span>TARGET</span><strong id="target-display">—</strong><small id="runs-needed">— to win</small></div>
+          </div>
+
+          <div class="match-layout">
+            <section class="play-card">
+              <div class="play-status">
+                <span id="play-turn" class="turn-indicator"><span class="live-dot"></span> YOUR TURN TO BAT</span>
+                <span id="delivery-number" class="delivery-label">BALL 1</span>
+              </div>
+              <div id="game-arena" class="battle-arena match-arena" role="group" aria-label="Match battlefield">
+                <div class="arena-side arena-opponent">
+                  <span id="computer-role" class="arena-role">BOWLER</span>
+                  <div id="computer-hand" class="arena-hand opponent-hand" aria-label="Computer holds a ready fist"></div>
+                </div>
+                <div class="arena-midline" aria-hidden="true"></div>
+                <div id="duel-center" class="arena-callout" aria-live="polite">READY?</div>
+                <div class="arena-side arena-you">
+                  <div id="you-hand" class="arena-hand" aria-label="You hold a ready fist"></div>
+                  <span id="you-role" class="arena-role">BATTER</span>
+                </div>
+              </div>
+              <div id="game-choices" class="gesture-grid game-gesture-grid control-dock" role="group" aria-label="Choose a hand sign, including Zero / Mirror"></div>
+              <p id="delivery-message" class="game-message" aria-live="polite">Pick a number to play your shot.</p>
+              <div class="play-card-bottom"><span>Matching signs, including 0, mean you're out.</span><span>A zero batter scores the bowler's sign.</span></div>
+            </section>
+
+            <aside class="commentary-card" aria-labelledby="commentary-title">
+              <div class="commentary-heading">
+                <div><p class="eyebrow">BALL BY BALL</p><h2 id="commentary-title">Commentary</h2></div>
+                <span id="commentary-count" class="commentary-count">0</span>
+              </div>
+              <ol id="commentary-feed" class="commentary-feed" aria-live="polite">
+                <li class="empty-commentary">The crowd is waiting. Make the first move.</li>
+              </ol>
+              <div class="crowd-note"><span aria-hidden="true">✳</span> The pavilion is on the edge of its seat.</div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="summary-screen" class="screen" aria-labelledby="summary-title" hidden>
+          <div class="game-topline">
+            <a class="brand summary-brand" href="#" aria-label="Hand Cricket home"><span class="brand-mark" aria-hidden="true">HC</span><span>HAND<span class="brand-light">CRICKET</span></span></a>
+            <span class="match-tag">FULL TIME</span>
+            <span class="summary-spacer"></span>
+          </div>
+          <div class="summary-hero">
+            <div class="summary-badge">✳</div>
+            <p class="eyebrow">THAT'S THE MATCH</p>
+            <h1 id="summary-title">What a game.</h1>
+            <p id="winner-announcement" class="winner-announcement"></p>
+            <p id="summary-detail" class="summary-detail"></p>
+          </div>
+          <section class="scorecard-card" aria-labelledby="scorecard-title">
+            <div class="scorecard-heading"><div><p class="eyebrow">THE FINAL WORD</p><h2 id="scorecard-title">Match scorecard</h2></div><span id="summary-format" class="format-tag"></span></div>
+            <div id="final-scorecard" class="final-scorecard"></div>
+          </section>
+          <div class="summary-actions">
+            <button id="play-again" class="primary-button">Play again <span aria-hidden="true">↗</span></button>
+            <button id="change-mode" class="outline-button">Change match setup</button>
+          </div>
+        </section>
+      </main>
+      <footer class="page-footer"><span>HANDCRICKET</span><span>MADE FOR THE LOVE OF THE GAME <span class="footer-star">✳</span></span></footer>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>
