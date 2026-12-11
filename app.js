@@ -110,6 +110,7 @@ window.showPlayerRegistration = (message = "") => {
   const status = $("#welcome-status");
   dialog.removeAttribute("hidden");
   status.textContent = message;
+  status.style.color = "";
   const cachedProfile = cachedPlayerSession?.profile;
   if (cachedProfile) {
     $("#player-email").value = cachedProfile.email || cachedPlayerSession.email || "";
@@ -866,12 +867,13 @@ $("#player-registration-form").addEventListener("submit", (event) => {
   $("#player-email").value = credentials.email;
   submitButton.disabled = true;
   submitButton.textContent = "Signing in...";
-  $("#welcome-status").textContent = "Signing in...";
+  const status = $("#welcome-status");
+  status.style.color = "";
+  status.textContent = "Signing in...";
   Promise.resolve(window.requestPlayerAuthentication?.(credentials)).catch((error) => {
     console.error("Could not sign in the player.", error);
-    $("#welcome-status").textContent = error.message === "Failed to fetch"
-      ? "The player server is unavailable. Try again when reconnected."
-      : error.message || "Player registration is temporarily unavailable.";
+    status.textContent = error.message || "Player registration is temporarily unavailable.";
+    status.style.color = "var(--red)";
   }).finally(() => {
     submitButton.disabled = false;
     submitButton.textContent = "Continue to the match";

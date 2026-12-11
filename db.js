@@ -105,7 +105,11 @@ function createJsonStorage(playersPath, reviewsPath) {
 }
 
 async function createMongoStorage(uri) {
-  const client = new MongoClient(uri);
+  const client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5000,
+    connectTimeoutMS: 5000,
+    socketTimeoutMS: 5000,
+  });
   let players;
   let reviews;
   try {
@@ -116,7 +120,11 @@ async function createMongoStorage(uri) {
     await players.createIndex({ email: 1 }, { unique: true });
     await reviews.createIndex({ createdAt: -1 });
   } catch (error) {
-    await client.close();
+    try {
+      await client.close();
+    } catch (closeError) {
+      console.error("Could not close the failed MongoDB connection.", closeError);
+    }
     throw error;
   }
   console.log("Connected to MongoDB Atlas");
@@ -188,14 +196,64 @@ async function createMongoStorage(uri) {
 
 async function initializeStorage(options = {}) {
   const uri = options.mongoUri ?? process.env.MONGODB_URI;
-  if (uri) return createMongoStorage(uri);
-
   const baseDirectory = options.baseDirectory || __dirname;
-  console.log("Using local JSON storage fallback");
-  return createJsonStorage(
+  const createFallbackStorage = () => createJsonStorage(
     options.playersPath || path.join(baseDirectory, "players.json"),
     options.reviewsPath || path.join(baseDirectory, "reviews.json"),
   );
+
+  if (!uri) {
+    console.log("Using local JSON storage");
+    return createFallbackStorage();
+  }
+
+  let mongoStorage;
+  try {
+    mongoStorage = await createMongoStorage(uri);
+  } catch (error) {
+    console.error("MongoDB is unavailable; using local JSON storage.", error);
+    return createFallbackStorage();
+  }
+
+  let activeStorage = mongoStorage;
+  let failoverPromise;
+  const switchToFallback = (error) => {
+    if (!failoverPromise) {
+      console.error("MongoDB operation failed; switching to local JSON storage.", error);
+      activeStorage = createFallbackStorage();
+      failoverPromise = (async () => {
+        try {
+          await mongoStorage.close();
+        } catch (closeError) {
+          console.error("Could not close the failed MongoDB connection.", closeError);
+        }
+        return activeStorage;
+      })();
+    }
+    return failoverPromise;
+  };
+  const storage = {};
+  for (const method of [
+    "findPlayer",
+    "savePlayer",
+    "acquirePlayerSession",
+    "releasePlayerSession",
+    "listReviews",
+    "addReview",
+  ]) {
+    storage[method] = async (...args) => {
+      const currentStorage = activeStorage;
+      try {
+        return await currentStorage[method](...args);
+      } catch (error) {
+        if (currentStorage !== mongoStorage) throw error;
+        const fallbackStorage = await switchToFallback(error);
+        return fallbackStorage[method](...args);
+      }
+    };
+  }
+  storage.close = async () => mongoStorage.close();
+  return storage;
 }
 
 module.exports = { initializeStorage };

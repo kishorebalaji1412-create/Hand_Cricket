@@ -82,7 +82,7 @@ app.post("/api/player/auth", async (request, response) => {
     response.json({ ok: true, player: publicPlayer(player), sessionToken });
   } catch (error) {
     console.error("Could not register or sign in player over HTTP.", error);
-    response.status(500).json({ ok: false, error: "Player registration is temporarily unavailable." });
+    response.status(500).json({ ok: false, error: error.message });
   }
 });
 
@@ -108,7 +108,7 @@ app.post("/api/player/logout", async (request, response) => {
     response.json({ ok: true });
   } catch (error) {
     console.error("Could not release player session over HTTP.", error);
-    response.status(500).json({ ok: false, error: "Your session could not be released. Try again." });
+    response.status(500).json({ ok: false, error: error.message });
   }
 });
 
@@ -124,7 +124,7 @@ app.post("/api/player/match", async (request, response) => {
     response.json({ ok: true, player: result.player });
   } catch (error) {
     console.error("Could not save career match over HTTP.", error);
-    response.status(500).json({ ok: false, error: "Career stats could not be saved." });
+    response.status(500).json({ ok: false, error: error.message });
   }
 });
 
@@ -142,8 +142,14 @@ app.get("/api/player/me", async (request, response) => {
     response.json({ ok: true, player: publicPlayer(player) });
   } catch (error) {
     console.error("Could not load player profile over HTTP.", error);
-    response.status(500).json({ ok: false, error: "Player profile is temporarily unavailable." });
+    response.status(500).json({ ok: false, error: error.message });
   }
+});
+
+app.use((error, _request, response, next) => {
+  if (response.headersSent) return next(error);
+  console.error("Request middleware failed.", error);
+  response.status(error.status || 500).json({ ok: false, error: error.message });
 });
 
 app.get("/", (_request, response) => response.sendFile(path.join(__dirname, "index.html")));

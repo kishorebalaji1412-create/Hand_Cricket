@@ -209,22 +209,46 @@ window.requestPlayerAuthentication = async (credentials) => {
   const sessionToken = savedSession?.email?.toLowerCase() === credentials.email.toLowerCase()
     ? savedSession.sessionToken
     : undefined;
-  const response = await fetch("/api/player/auth", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...credentials, sessionToken }),
-  });
-  const result = await response.json();
-  if (!response.ok || !result.ok) {
-    throw new Error(result.error || "Player registration is temporarily unavailable.");
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch("/api/player/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...credentials, sessionToken }),
+      signal: controller.signal,
+    });
+    let result = {};
+    try {
+      const body = await response.json();
+      result = body && typeof body === "object" ? body : {};
+    } catch (error) {
+      console.error("Player sign-in returned an invalid JSON response.", error);
+    }
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || `Sign-in failed with HTTP ${response.status}.`);
+    }
+    if (!result.player || typeof result.sessionToken !== "string") {
+      throw new Error("The player server returned an incomplete sign-in response.");
+    }
+    window.acceptPlayerSession?.(result.player, result.sessionToken);
+    if (mpSocket.connected) mpSocket.emit("auth:resume", {
+      email: result.player.email,
+      sessionToken: result.sessionToken,
+    });
+    flushSoloMatchOutbox();
+    return result;
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Sign-in timed out after 8 seconds. Check your connection and try again.");
+    }
+    if (error instanceof TypeError && error.message === "Failed to fetch") {
+      throw new Error("Unable to reach the player server. Check your connection and try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  window.acceptPlayerSession?.(result.player, result.sessionToken);
-  if (mpSocket.connected) mpSocket.emit("auth:resume", {
-    email: result.player.email,
-    sessionToken: result.sessionToken,
-  });
-  flushSoloMatchOutbox();
-  return result;
 };
 
 function queueCareerMatch(match) {

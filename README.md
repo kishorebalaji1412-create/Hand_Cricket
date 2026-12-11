@@ -68,8 +68,9 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 ## Persistence
 
 By default, player profiles and reviews use the local `players.json` and
-`reviews.json` files. Set `MONGODB_URI` to use MongoDB Atlas instead; the server
+`reviews.json` files. Set `MONGODB_URI` to use MongoDB Atlas; the server
 connects to the `hand_cricket` database and creates the required player email
-and review date indexes on startup. If MongoDB is configured but unavailable,
-the server reports the error and does not start rather than switching stores.
-The MongoDB driver requires Node.js 20.19 or newer.
+and review date indexes on startup. MongoDB connection and operation failures
+switch storage to the local JSON files so the service can keep responding.
+Fallback JSON data is local to the server instance and is not synchronized to
+Atlas. The MongoDB driver requires Node.js 20.19 or newer.
