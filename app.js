@@ -24,6 +24,7 @@ const randomGameSign = (max) => Math.floor(Math.random() * (max + 1));
 const oversText = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const currentInnings = () => state.innings[state.inningsIndex];
 const PLAYER_SESSION_KEY = "hand-cricket-player-session";
+const LEGACY_PLAYER_PROFILE_KEY = "hc_player_profile";
 let cachedPlayerSession = null;
 window.playerProfile = null;
 
@@ -154,6 +155,7 @@ window.clearPlayerSession = ({ preserveProfile = false } = {}) => {
   try {
     if (cachedPlayerSession) localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(cachedPlayerSession));
     else localStorage.removeItem(PLAYER_SESSION_KEY);
+    localStorage.removeItem(LEGACY_PLAYER_PROFILE_KEY);
   } catch (error) {
     console.error("Could not clear the cached player session.", error);
   }
@@ -180,6 +182,7 @@ window.handlePlayerLogout = () => {
 function initializePlayerProfile() {
   const savedSession = window.getStoredPlayerSession();
   if (savedSession && cachedPlayerSession?.profile) {
+    window.playerProfile = cachedPlayerSession.profile;
     renderPlayerProfile(cachedPlayerSession.profile);
   } else {
     window.showPlayerRegistration();

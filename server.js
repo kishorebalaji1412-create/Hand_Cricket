@@ -392,10 +392,10 @@ function formatOvers(value) {
 async function recordSoloMatch(socket, data = {}, acknowledge) {
   const respond = typeof acknowledge === "function" ? acknowledge : () => {};
   data = objectOrEmpty(data);
-  const email = socket.data.authenticatedEmail;
+  const email = normalizeEmail(socket.data.authenticatedEmail);
   if (!email) {
     sendAuthError(socket, "AUTH_REQUIRED", "Sign in before saving career stats.");
-    respond({ ok: false, retryable: false, error: "Sign in before saving career stats." });
+    respond({ ok: false, retryable: true, error: "Sign in before saving career stats." });
     return;
   }
   if (

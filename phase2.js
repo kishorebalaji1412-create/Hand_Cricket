@@ -6,6 +6,7 @@ const mp$ = (selector) => document.querySelector(selector);
 const mpSocket = io();
 const SOLO_MATCH_OUTBOX_KEY = "hand-cricket-solo-match-outbox";
 const pendingSoloMatchIds = new Set();
+let playerSessionReady = false;
 const roomFromInvite = new URLSearchParams(window.location.search).get("room");
 let activeRoom = null;
 let inviteLink = "";
@@ -161,7 +162,7 @@ function removeSoloMatchFromOutbox(email, matchId) {
 
 function submitSoloMatch(entry) {
   const matchId = entry.match.matchId;
-  if (!mpSocket.connected || pendingSoloMatchIds.has(matchId)) return;
+  if (!mpSocket.connected || !playerSessionReady || pendingSoloMatchIds.has(matchId)) return;
   pendingSoloMatchIds.add(matchId);
   mpSocket.emit("career:solo-match", entry.match, (result = {}) => {
     pendingSoloMatchIds.delete(matchId);
@@ -177,7 +178,7 @@ function submitSoloMatch(entry) {
 
 function flushSoloMatchOutbox() {
   const profile = window.playerProfile;
-  if (!profile?.email || !mpSocket.connected) return;
+  if (!profile?.email || !mpSocket.connected || !playerSessionReady) return;
   const entries = readSoloMatchOutbox();
   if (!entries) return;
   for (const entry of entries) {
@@ -216,8 +217,10 @@ window.reportSoloMatch = (match) => {
 };
 
 window.logoutPlayerSession = () => {
+  const shouldLeaveRoom = Boolean(activeRoom);
+  const isConnected = mpSocket.connected;
+  playerSessionReady = false;
   if (activeRoom) {
-    if (mpSocket.connected) mpSocket.emit("room:leave");
     activeRoom = null;
     inviteLink = "";
     lastTurn = null;
@@ -227,13 +230,20 @@ window.logoutPlayerSession = () => {
     activeBreakEndsAt = null;
     window.showScreen("home-screen");
   }
-  if (mpSocket.connected) {
+  window.handlePlayerLogout?.();
+  if (!isConnected) {
+    mpToast("Signed out on this device. Reconnect to sign in again.");
+    return;
+  }
+  try {
+    if (shouldLeaveRoom) mpSocket.emit("room:leave");
     mpSocket.emit("auth:logout", (result = {}) => {
       if (!result.ok) mpToast(result.error || "The server could not release this player session.");
     });
+  } catch (error) {
+    console.error("Could not request server-side sign out.", error);
+    mpToast("Signed out on this device, but the server could not be notified.");
   }
-  window.handlePlayerLogout?.();
-  if (!mpSocket.connected) mpToast("Signed out on this device. Reconnect to sign in again.");
 };
 
 function mpToast(message) {
@@ -673,12 +683,16 @@ async function mpLoadReviews() {
 }
 
 mpSocket.on("connect", () => {
+  playerSessionReady = false;
   mp$("#mp-status").textContent = "Create a room or join with a friend's five-character code.";
   const savedSession = window.getStoredPlayerSession?.();
   if (savedSession) mpSocket.emit("auth:resume", savedSession);
   else window.showPlayerRegistration?.();
 });
-mpSocket.on("disconnect", () => pendingSoloMatchIds.clear());
+mpSocket.on("disconnect", () => {
+  playerSessionReady = false;
+  pendingSoloMatchIds.clear();
+});
 mpSocket.on("connect_error", (error) => {
   console.error("Could not connect to the multiplayer server.", error);
   mp$("#mp-status").textContent = "The player server is unavailable. Reconnect to sign in or register.";
@@ -687,6 +701,7 @@ mpSocket.on("connect_error", (error) => {
   }
 });
 mpSocket.on("auth:success", ({ profile, sessionToken }) => {
+  playerSessionReady = true;
   window.acceptPlayerSession?.(profile, sessionToken);
   flushSoloMatchOutbox();
   if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite) && !inviteJoinRequested) {
@@ -697,9 +712,13 @@ mpSocket.on("auth:success", ({ profile, sessionToken }) => {
   }
 });
 mpSocket.on("auth:error", (error) => {
+  if (["AUTH_REQUIRED", "SESSION_INVALID", "SESSION_ACTIVE"].includes(error?.code)) {
+    playerSessionReady = false;
+  }
   window.handlePlayerAuthError?.(error);
 });
 mpSocket.on("auth:logged-out", () => {
+  playerSessionReady = false;
   activeRoom = null;
   inviteLink = "";
   lastTurn = null;

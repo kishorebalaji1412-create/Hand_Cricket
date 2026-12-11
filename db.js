@@ -4,6 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const { MongoClient } = require("mongodb");
 
+function normalizePlayerEmail(email) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
 function readJson(filePath, fallback) {
   try {
     return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -38,11 +42,21 @@ function createJsonStorage(playersPath, reviewsPath) {
 
   return {
     async findPlayer(email) {
-      return readPlayers()[email] || null;
+      const normalizedEmail = normalizePlayerEmail(email);
+      if (!normalizedEmail) return null;
+      const players = readPlayers();
+      return players[normalizedEmail] || Object.entries(players).find(([key, player]) =>
+        normalizePlayerEmail(player?.email || key) === normalizedEmail
+      )?.[1] || null;
     },
     async savePlayer(player) {
+      const email = normalizePlayerEmail(player.email);
+      if (!email) throw new Error("Cannot save a player without a valid email address");
       const players = readPlayers();
-      players[player.email] = player;
+      for (const [key, existing] of Object.entries(players)) {
+        if (key !== email && normalizePlayerEmail(existing?.email || key) === email) delete players[key];
+      }
+      players[email] = { ...player, email };
       writeJson(playersPath, players, 0o600);
     },
     async listReviews(limit) {
@@ -76,10 +90,13 @@ async function createMongoStorage(uri) {
 
   return {
     async findPlayer(email) {
-      return players.findOne({ email });
+      const normalizedEmail = normalizePlayerEmail(email);
+      return normalizedEmail ? players.findOne({ email: normalizedEmail }) : null;
     },
     async savePlayer(player) {
-      await players.replaceOne({ email: player.email }, player, { upsert: true });
+      const email = normalizePlayerEmail(player.email);
+      if (!email) throw new Error("Cannot save a player without a valid email address");
+      await players.replaceOne({ email }, { ...player, email }, { upsert: true });
     },
     async listReviews(limit) {
       return reviews
