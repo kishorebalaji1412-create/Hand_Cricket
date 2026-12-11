@@ -482,7 +482,7 @@ mpSocket.on("connect", () => {
 });
 mpSocket.on("connect_error", (error) => {
   console.error("Could not connect to the multiplayer server.", error);
-  mp$("#mp-status").textContent = "The multiplayer server is unavailable. Vs Computer still works.";
+  mp$("#mp-status").textContent = "The player server is unavailable. Reconnect to sign in or register.";
   if (!window.playerProfile) window.showPlayerRegistration?.("Connect to the player server to sign in or register.");
 });
 mpSocket.on("auth:success", ({ profile, sessionToken }) => {

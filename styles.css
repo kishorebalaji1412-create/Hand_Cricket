@@ -524,6 +524,7 @@ h1, h2, h3, p { margin-top: 0; }
   .profile-pill-caption { display: none; }
   .profile-logout { display: none; }
   .account-dialog-content { padding: 22px 18px; }
+  .profile-dialog-heading #profile-dialog-logout { flex-basis: 100%; }
   .profile-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { grid-template-columns: 1fr; min-height: auto; padding: 40px 5px 15px; }
   .hero h1 { font-size: 58px; }

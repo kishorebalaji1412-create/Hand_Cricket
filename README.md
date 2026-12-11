@@ -38,9 +38,19 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 - Hand artwork is loaded from the local `hand gestures/0.jpg`–`hand gestures/10.jpg`
   files. Sound effects can be enabled from the toss or gameplay screen.
 - Player reviews are shared through the server and persisted in `reviews.json`
-  (up to 40 reviews).
+  (up to 40 reviews) when MongoDB is not configured.
 - Register or sign in with an email-based player profile to save career stats and
   recent match history across devices. A profile can have one active session at
   a time; sign-in uses the email as an account identifier and does not verify
   email ownership. Player data and session tokens are kept in the server-only
-  `players.json` file, while the current session is cached in browser storage.
+  `players.json` file when MongoDB is not configured, while the current session
+  is cached in browser storage.
+
+## Persistence
+
+By default, player profiles and reviews use the local `players.json` and
+`reviews.json` files. Set `MONGODB_URI` to use MongoDB Atlas instead; the server
+connects to the `hand_cricket` database and creates the required player email
+and review date indexes on startup. If MongoDB is configured but unavailable,
+the server reports the error and does not start rather than switching stores.
+The MongoDB driver requires Node.js 20.19 or newer.
