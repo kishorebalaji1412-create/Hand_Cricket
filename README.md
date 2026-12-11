@@ -23,11 +23,15 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 - Vs Computer keeps its existing toss and game flow, difficulty settings, live
   scoring and commentary.
 - For a private 1v1, create a room and share its five-character code or invite link.
-  The toss and ball choices stay secret until both players lock in; stalled turns
-  use a random sign after 12 seconds.
+  Choose 1–10 overs (2 by default). Live toss calls are shared immediately, while
+  toss hands and ball choices stay secret until both players lock in; stalled
+  turns use a random sign after 12 seconds.
 - For a team match, choose Team A or B and a 2v2, 3v3, or 5v5 size. The room host
-  can fill open team places with computer teammates. Batters rotate on wickets and
-  bowlers rotate after each six-ball over.
+  can choose 1–10 overs and fill open team places with computer teammates. Team
+  captains make the toss calls. Batters rotate on wickets and bowlers rotate after
+  each six-ball over.
+- After an online match, players can accept a rematch. The host chooses the new
+  overs after everyone accepts, then the match starts with a fresh toss.
 - Matching nonzero signs are out, as are two zero signs. If the batter plays zero
   against a nonzero bowling sign, they score the bowler's sign; otherwise, the
   batter scores their own sign. The second innings chases the first score plus one.

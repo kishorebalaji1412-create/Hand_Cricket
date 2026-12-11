@@ -98,5 +98,4 @@ Before finishing, perform the relevant checks:
 5. Test review add/read behavior and malformed or unavailable local storage.
 6. Verify desktop and narrow-mobile layouts, keyboard focus, and reduced-motion behavior.
 7. Check the browser console for runtime errors.
-
 There is no automated test suite or linter in the repository. For changes to `app.js`, use a local HTTP server and manual browser verification; do not claim tests passed unless they were actually run.

@@ -561,12 +561,13 @@ h1, h2, h3, p { margin-top: 0; }
 .multiplayer-card h2 { margin: 0; color: var(--ink); font: 600 19px var(--font-display); letter-spacing: -.04em; }
 .multiplayer-card > p:not(.eyebrow) { margin: 9px 0 15px; color: var(--muted); font-size: 11px; line-height: 1.65; }
 .multiplayer-input { width: 100%; min-height: 39px; padding: 9px 11px; border: 1px solid #d6e0ed; border-radius: 4px; color: var(--ink); background: #f8faff; font-size: 11px; }
+.multiplayer-field { display: grid; gap: 5px; margin-top: 10px; }
 .multiplayer-form-row { display: flex; align-items: end; gap: 8px; margin-top: 10px; }
 .multiplayer-form-row > .primary-button, .multiplayer-form-row > .outline-button { min-height: 39px; flex: 0 0 auto; padding: 0 12px; }
 .room-code-input { min-width: 0; text-transform: uppercase; letter-spacing: .12em; }
-.team-form-row { flex-wrap: wrap; }
-.team-form-row .field-label { flex: 1 1 42%; }
-.team-form-row .primary-button { width: 100%; }
+.team-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.team-form-row .field-label { margin: 0; }
+.team-form-row .primary-button { grid-column: 1 / -1; width: 100%; }
 .mp-lobby { max-width: 760px; margin: 0 auto 15px; }
 .mp-lobby .setup-heading { margin-bottom: 12px; }
 .mp-lobby .setup-heading h2 { font-size: 22px; }
@@ -595,6 +596,21 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-controls .gesture-hint { font-size: 6px; }
 .mp-controls .segment { flex: 0 1 110px; }
 .mp-controls .action-row { margin-top: 10px; }
+.mp-toss-call-status { margin: 11px auto 0; }
+.mp-toss-calls { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.mp-toss-call-badge { padding: 7px 10px; border: 1px solid #d6e2f5; border-radius: 999px; color: #536782; background: #f5f8fe; font-size: 10px; }
+.mp-toss-call-badge.is-own { border-color: var(--blue); color: var(--blue-deep); background: #e8f0ff; font-weight: 700; }
+.mp-toss-call-badge small { margin-left: 5px; color: #7588a5; font-size: 8px; text-transform: uppercase; }
+.mp-rematch-panel { display: grid; justify-items: center; gap: 8px; margin: 18px auto; text-align: center; }
+.mp-rematch-panel .primary-button { min-width: 210px; padding: 13px 22px; font-size: 14px; }
+.mp-rematch-panel[hidden] { display: none; }
+.mp-rematch-dialog { width: min(440px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13, 39, 84, .3); }
+.mp-rematch-dialog::backdrop { background: rgba(8, 24, 55, .58); }
+.mp-rematch-dialog [hidden] { display: none !important; }
+.rematch-dialog-content { padding: 26px; }
+.rematch-dialog-content h2 { margin: 0; color: var(--blue-deep); font: 600 26px var(--font-display); letter-spacing: -.04em; }
+.rematch-dialog-content > .mp-help { margin: 9px 0 16px; }
+.mp-rematch-dialog .primary-button { margin-top: 8px; }
 .mp-countdown-warning { color: var(--red) !important; }
 .mp-teams[hidden], .mp-lobby[hidden], .mp-match[hidden], .mp-controls [hidden] { display: none !important; }
 @media (max-width: 760px) {
@@ -605,6 +621,8 @@ h1, h2, h3, p { margin-top: 0; }
   .multiplayer-form-row { flex-wrap: wrap; }
   .multiplayer-form-row > .primary-button, .multiplayer-form-row > .outline-button { flex: 1 1 auto; }
   .mp-lobby { padding: 18px 14px; }
+  .team-form-row { grid-template-columns: minmax(0, 1fr); }
+  .team-form-row .primary-button { grid-column: 1; }
   .mp-lobby .setup-heading { align-items: flex-start; gap: 9px; }
   .mp-lobby .setup-heading h2 { font-size: 19px; }
   .mp-teams { grid-template-columns: 1fr; }

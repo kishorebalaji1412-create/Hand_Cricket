@@ -77,6 +77,56 @@ function teamPlayers(room, team) {
   return [...room.players.values()].filter((player) => player.team === team).sort((a, b) => a.order - b.order);
 }
 
+function tossParticipants(room) {
+  return ["A", "B"].map((team) => teamPlayers(room, team)[0]).filter(Boolean);
+}
+
+function tossCalls(room) {
+  if (!room.toss) return [];
+  return room.toss.participantIds.map((id) => {
+    const player = room.players.get(id);
+    const call = room.toss.calls.get(id);
+    return player && call ? {
+      id,
+      name: player.name,
+      team: player.team,
+      call,
+      automatic: !room.toss.explicitCalls.has(id),
+    } : null;
+  }).filter(Boolean);
+}
+
+function makeToss(room) {
+  const participants = tossParticipants(room);
+  const toss = {
+    participantIds: participants.map((player) => player.id),
+    locks: new Map(),
+    calls: new Map(),
+    explicitCalls: new Set(),
+    revealed: false,
+    result: null,
+  };
+  for (const player of participants) {
+    if (!player.bot) continue;
+    const call = Math.random() < 0.5 ? "odd" : "even";
+    toss.calls.set(player.id, call);
+    toss.explicitCalls.add(player.id);
+    toss.locks.set(player.id, { sign: Math.floor(Math.random() * room.maxSign) + 1, call });
+  }
+  return toss;
+}
+
+function rematchStatus(room) {
+  if (!room.rematch) return null;
+  const players = [...room.players.values()].filter((player) => !player.bot && player.connected);
+  const accepted = players.filter((player) => room.rematch.accepted.has(player.id));
+  return {
+    accepted: accepted.map((player) => ({ id: player.id, name: player.name })),
+    acceptedCount: accepted.length,
+    requiredCount: players.length,
+  };
+}
+
 function publicRoom(room) {
   return {
     code: room.code,
@@ -85,8 +135,14 @@ function publicRoom(room) {
     phase: room.phase,
     players: [...room.players.values()].map(({ id, name, team, bot, order }) => ({ id, name, team, bot, order })),
     maxSign: room.maxSign,
-    oversLimit: Number.isFinite(room.oversLimit) ? room.oversLimit : "unlimited",
-    toss: room.toss?.revealed ? { ...room.toss.result } : null,
+    oversLimit: room.oversLimit,
+    toss: room.toss ? {
+      participants: room.toss.participantIds,
+      calls: tossCalls(room),
+      revealed: room.toss.revealed,
+      result: room.toss.revealed ? room.toss.result : null,
+    } : null,
+    rematch: rematchStatus(room),
     innings: room.innings,
     inningsIndex: room.inningsIndex,
     target: room.target,
@@ -128,17 +184,16 @@ function makeInnings(battingTeam, bowlingTeam, room) {
 }
 
 function startMatch(room) {
-  if (room.mode === "online") {
-    room.phase = "toss";
-    room.toss = { locks: new Map(), revealed: false, result: null };
-    io.to(room.code).emit("match:started");
-  } else {
-    room.phase = "match";
-    room.inningsIndex = 0;
-    room.innings = [makeInnings("A", "B", room)];
-    sendRoomState(room);
-    startTurn(room);
-  }
+  room.phase = "toss";
+  room.turn = null;
+  room.innings = [];
+  room.inningsIndex = 0;
+  room.target = null;
+  room.winner = null;
+  room.toss = makeToss(room);
+  sendRoomState(room);
+  io.to(room.code).emit("match:started");
+  if (room.toss.participantIds.every((id) => room.toss.locks.has(id))) revealToss(room);
 }
 
 function currentInnings(room) {
@@ -188,19 +243,42 @@ function startTurn(room) {
   if (turn.locks.size === 2) resolveTurn(room);
 }
 
+function tossCall(room, socket, call) {
+  if (
+    !room || room.phase !== "toss" || !room.toss ||
+    !room.toss.participantIds.includes(socket.id) ||
+    room.toss.locks.has(socket.id) || !["odd", "even"].includes(call)
+  ) return;
+  room.toss.calls.set(socket.id, call);
+  room.toss.explicitCalls.add(socket.id);
+  const otherId = room.toss.participantIds.find((id) => id !== socket.id);
+  if (otherId && !room.toss.calls.has(otherId)) {
+    room.toss.calls.set(otherId, call === "odd" ? "even" : "odd");
+  }
+  const calls = tossCalls(room);
+  io.to(room.code).emit("toss:calls", calls);
+  sendRoomState(room);
+}
+
 function tossLock(room, socket, data) {
-  if (room.mode !== "online" || room.phase !== "toss" || !room.players.has(socket.id)) return;
+  if (!room || room.phase !== "toss" || !room.toss || !room.toss.participantIds.includes(socket.id)) return;
   const max = room.maxSign;
   if (!Number.isInteger(data?.sign) || data.sign < 1 || data.sign > max || !["odd", "even"].includes(data.call)) {
     return sendError(socket, "Choose a valid toss sign and odd/even call.");
   }
   if (room.toss.locks.has(socket.id)) return;
-  room.toss.locks.set(socket.id, { sign: data.sign, call: data.call });
+  if (room.toss.calls.get(socket.id) !== data.call) tossCall(room, socket, data.call);
+  room.toss.locks.set(socket.id, { sign: data.sign, call: room.toss.calls.get(socket.id) });
   socket.emit("toss:locked");
   io.to(room.code).emit("toss:progress", { lockedCount: room.toss.locks.size });
-  if (room.toss.locks.size !== 2) return;
+  if (!room.toss.participantIds.every((id) => room.toss.locks.has(id))) return;
+  revealToss(room);
+}
 
-  const players = [...room.players.values()];
+function revealToss(room) {
+  if (!room.toss || room.toss.revealed) return;
+  const players = room.toss.participantIds.map((id) => room.players.get(id)).filter(Boolean);
+  if (players.length !== 2 || !players.every((player) => room.toss.locks.has(player.id))) return;
   const [first, second] = players;
   const firstMove = room.toss.locks.get(first.id);
   const secondMove = room.toss.locks.get(second.id);
@@ -212,6 +290,7 @@ function tossLock(room, socket, data) {
     players: players.map((player) => ({
       id: player.id,
       name: player.name,
+      team: player.team,
       sign: room.toss.locks.get(player.id).sign,
       call: room.toss.locks.get(player.id).call,
     })),
@@ -225,14 +304,20 @@ function tossLock(room, socket, data) {
   room.toss.winnerId = winner.id;
   io.to(room.code).emit("toss:result", room.toss.result);
   sendRoomState(room);
+  if (winner.bot) {
+    setTimeout(() => chooseInnings(room, winner.id, Math.random() < 0.5 ? "bat" : "bowl"), 700);
+  }
 }
 
-function chooseInnings(room, socket, choice) {
+function chooseInnings(room, playerId, choice) {
   if (
-    room.mode !== "online" || room.phase !== "toss" || !room.toss?.revealed ||
-    room.toss.winnerId !== socket.id || !["bat", "bowl"].includes(choice)
+    room.phase !== "toss" || !room.toss?.revealed ||
+    room.toss.winnerId !== playerId || !["bat", "bowl"].includes(choice)
   ) return;
-  const firstTeam = choice === "bat" ? room.players.get(socket.id).team : (room.players.get(socket.id).team === "A" ? "B" : "A");
+  if (room.mode === "team" && room.toss.winnerId !== tossParticipants(room).find((player) => player.team === room.players.get(playerId)?.team)?.id) return;
+  const winner = room.players.get(playerId);
+  if (!winner) return;
+  const firstTeam = choice === "bat" ? winner.team : (winner.team === "A" ? "B" : "A");
   room.phase = "match";
   room.inningsIndex = 0;
   room.innings = [makeInnings(firstTeam, firstTeam === "A" ? "B" : "A", room)];
@@ -240,6 +325,38 @@ function chooseInnings(room, socket, choice) {
   sendRoomState(room);
   io.to(room.code).emit("match:started");
   startTurn(room);
+}
+
+function acceptRematch(room, socket) {
+  if (!room || room.phase !== "finished" || !room.players.has(socket.id) || room.players.get(socket.id).bot) return;
+  if (!room.rematch) room.rematch = { accepted: new Set() };
+  room.rematch.accepted.add(socket.id);
+  const players = [...room.players.values()].filter((player) => !player.bot && player.connected);
+  if (players.length && players.every((player) => room.rematch.accepted.has(player.id))) {
+    room.phase = "rematch-setup";
+  }
+  sendRoomState(room);
+}
+
+function startRematchToss(room, socket, overs) {
+  if (!room || room.phase !== "rematch-setup" || socket.id !== room.hostId) {
+    return sendError(socket, "The room host sets up the rematch.");
+  }
+  if (!Number.isInteger(overs) || overs < 1 || overs > 10) {
+    return sendError(socket, "Choose between 1 and 10 overs for the rematch.");
+  }
+  room.oversLimit = overs;
+  room.phase = "toss";
+  room.innings = [];
+  room.inningsIndex = 0;
+  room.target = null;
+  room.winner = null;
+  room.turn = null;
+  room.rematch = null;
+  room.toss = makeToss(room);
+  sendRoomState(room);
+  io.to(room.code).emit("match:started");
+  if (room.toss.participantIds.every((id) => room.toss.locks.has(id))) revealToss(room);
 }
 
 function lockMove(room, socket, sign) {
@@ -363,7 +480,9 @@ function makeRoom(socket, data) {
   const mode = data.mode === "team" ? "team" : "online";
   const teamSize = mode === "team" && [2, 3, 5].includes(Number(data.teamSize)) ? Number(data.teamSize) : 2;
   const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
-  const oversLimit = data.oversLimit === "unlimited" ? Infinity : [1, 2, 5].includes(Number(data.oversLimit)) ? Number(data.oversLimit) : 5;
+  const oversLimit = Number.isInteger(Number(data.overs)) && Number(data.overs) >= 1 && Number(data.overs) <= 10
+    ? Number(data.overs)
+    : 2;
   const team = mode === "team" && data.team === "B" ? "B" : "A";
   const code = makeCode();
   const room = {
@@ -410,8 +529,11 @@ io.on("connection", (socket) => {
     }
     startMatch(room);
   });
+  socket.on("room:rematch", () => acceptRematch(rooms.get(socket.data.roomCode), socket));
+  socket.on("room:rematch-setup", (overs) => startRematchToss(rooms.get(socket.data.roomCode), socket, Number(overs)));
+  socket.on("toss:call", (call) => tossCall(rooms.get(socket.data.roomCode), socket, call));
   socket.on("toss:lock", (data) => tossLock(rooms.get(socket.data.roomCode), socket, data));
-  socket.on("toss:choice", (choice) => chooseInnings(rooms.get(socket.data.roomCode), socket, choice));
+  socket.on("toss:choice", (choice) => chooseInnings(rooms.get(socket.data.roomCode), socket.id, choice));
   socket.on("turn:lock", (sign) => lockMove(rooms.get(socket.data.roomCode), socket, sign));
   socket.on("room:leave", () => {
     const room = rooms.get(socket.data.roomCode);

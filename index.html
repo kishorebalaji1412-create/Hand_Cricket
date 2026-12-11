@@ -123,6 +123,16 @@
               <p>Create a private room or join a friend's room code. No room is needed for Vs Computer.</p>
               <label class="field-label" for="online-name">Your name</label>
               <input id="online-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
+              <div class="multiplayer-field">
+                <label class="field-label" for="online-overs">Overs per innings</label>
+                <select id="online-overs" class="multiplayer-input">
+                  <option value="1">1 over</option><option value="2" selected>2 overs</option>
+                  <option value="3">3 overs</option><option value="4">4 overs</option>
+                  <option value="5">5 overs</option><option value="6">6 overs</option>
+                  <option value="7">7 overs</option><option value="8">8 overs</option>
+                  <option value="9">9 overs</option><option value="10">10 overs</option>
+                </select>
+              </div>
               <div class="multiplayer-form-row">
                 <button id="create-online-room" class="primary-button" type="button">Create Room</button>
                 <label class="visually-hidden" for="online-room-code">Room code</label>
@@ -141,6 +151,14 @@
                 <select id="team-size" class="multiplayer-input"><option value="2">2v2</option><option value="3">3v3</option><option value="5">5v5</option></select>
                 <label class="field-label" for="team-side">Join team</label>
                 <select id="team-side" class="multiplayer-input"><option value="A">Team A</option><option value="B">Team B</option></select>
+                <label class="field-label" for="team-overs">Overs per innings</label>
+                <select id="team-overs" class="multiplayer-input">
+                  <option value="1">1 over</option><option value="2" selected>2 overs</option>
+                  <option value="3">3 overs</option><option value="4">4 overs</option>
+                  <option value="5">5 overs</option><option value="6">6 overs</option>
+                  <option value="7">7 overs</option><option value="8">8 overs</option>
+                  <option value="9">9 overs</option><option value="10">10 overs</option>
+                </select>
                 <button id="create-team-room" class="primary-button" type="button">Create Team Room</button>
               </div>
               <div class="multiplayer-form-row">
@@ -237,12 +255,38 @@
                 <div id="mp-toss-choices" class="gesture-grid game-gesture-grid control-dock"></div>
                 <div id="mp-toss-actions" class="action-row"></div>
               </div>
+              <div id="mp-toss-call-status" class="mp-toss-call-status" aria-live="polite" hidden>
+                <span class="toss-label">LIVE TOSS CALLS</span>
+                <div id="mp-toss-calls" class="mp-toss-calls"><span class="mp-help">No calls yet.</span></div>
+              </div>
               <div id="mp-move-controls" class="mp-controls" hidden>
                 <p id="mp-move-prompt">Choose your sign. Your opponent cannot see it before locking in.</p>
                 <div id="mp-move-choices" class="gesture-grid game-gesture-grid control-dock"></div>
               </div>
               <p id="mp-message" class="game-message" aria-live="polite">Waiting for players…</p>
             </div>
+            <section id="mp-rematch-panel" class="mp-rematch-panel" aria-label="Rematch" hidden>
+              <button id="mp-rematch" class="primary-button" type="button">Rematch</button>
+              <p id="mp-rematch-status" class="mp-help" aria-live="polite"></p>
+            </section>
+            <dialog id="mp-rematch-dialog" class="mp-rematch-dialog" aria-labelledby="mp-rematch-title">
+              <div class="rematch-dialog-content">
+                <p class="eyebrow">A FRESH MATCH</p>
+                <h2 id="mp-rematch-title">Rematch setup</h2>
+                <p id="mp-rematch-dialog-message" class="mp-help">Choose the overs for the next match.</p>
+                <div id="mp-rematch-host-controls" class="multiplayer-field">
+                  <label class="field-label" for="mp-rematch-overs">New overs per innings</label>
+                  <select id="mp-rematch-overs" class="multiplayer-input">
+                    <option value="1">1 over</option><option value="2" selected>2 overs</option>
+                    <option value="3">3 overs</option><option value="4">4 overs</option>
+                    <option value="5">5 overs</option><option value="6">6 overs</option>
+                    <option value="7">7 overs</option><option value="8">8 overs</option>
+                    <option value="9">9 overs</option><option value="10">10 overs</option>
+                  </select>
+                  <button id="mp-rematch-start" class="primary-button" type="button">Start new toss</button>
+                </div>
+              </div>
+            </dialog>
           </section>
         </section>
 
