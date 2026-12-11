@@ -215,6 +215,7 @@
           <div class="game-topline">
             <button id="mp-leave" class="text-button">← Leave room</button>
             <span id="mp-room-label" class="match-tag">PRIVATE ROOM</span>
+            <button id="mp-sound-toggle" class="sound-button" aria-pressed="false" aria-label="Turn sound effects on">◖)) <span>Sound off</span></button>
             <span class="summary-spacer"></span>
           </div>
           <div class="game-heading compact-heading">
@@ -253,6 +254,13 @@
                 <div class="arena-midline" aria-hidden="true"></div>
                 <div id="mp-center" class="arena-callout" aria-live="polite">READY?</div>
                 <div class="arena-side arena-you"><div id="mp-player-hand" class="arena-hand" aria-label="Your hand"></div><span id="mp-player-role" class="arena-role">BATTER</span></div>
+                <div id="mp-arena-notice" class="arena-notice" role="status" aria-live="polite" hidden>
+                  <strong id="mp-arena-notice-title" class="arena-notice-title"></strong>
+                  <span id="mp-arena-notice-line-one"></span>
+                  <span id="mp-arena-notice-line-two"></span>
+                  <span id="mp-arena-notice-line-three"></span>
+                  <span id="mp-arena-notice-countdown"></span>
+                </div>
               </div>
               <div id="mp-toss-controls" class="mp-controls" hidden>
                 <p>Call odd or even, then lock your toss sign. Hands stay hidden until both players lock in.</p>
@@ -273,6 +281,15 @@
               </div>
               <p id="mp-message" class="game-message" aria-live="polite">Waiting for players…</p>
             </div>
+            <aside class="commentary-card mp-commentary-card" aria-labelledby="mp-commentary-title">
+              <div class="commentary-heading">
+                <div><p class="eyebrow">BALL BY BALL</p><h2 id="mp-commentary-title">Commentary</h2></div>
+                <span id="mp-commentary-count" class="commentary-count">0</span>
+              </div>
+              <ol id="mp-commentary-feed" class="commentary-feed" aria-live="polite">
+                <li class="empty-commentary">The crowd is waiting. Make the first move.</li>
+              </ol>
+            </aside>
             <section id="mp-rematch-panel" class="mp-rematch-panel" aria-label="Rematch" hidden>
               <button id="mp-rematch" class="primary-button" type="button">Rematch</button>
               <p id="mp-rematch-status" class="mp-help" aria-live="polite"></p>
@@ -375,6 +392,12 @@
                   <div id="you-hand" class="arena-hand" aria-label="You hold a ready fist"></div>
                   <span id="you-role" class="arena-role">BATTER</span>
                 </div>
+                <div id="game-over-notice" class="arena-notice" role="status" aria-live="polite" hidden>
+                  <strong class="arena-notice-title">OVER COMPLETE!</strong>
+                  <span id="game-over-number"></span>
+                  <span id="game-over-runs"></span>
+                  <span id="game-over-score"></span>
+                </div>
               </div>
               <div id="game-choices" class="gesture-grid game-gesture-grid control-dock" role="group" aria-label="Choose a hand sign, including Zero / Mirror"></div>
               <p id="delivery-message" class="game-message" aria-live="polite">Pick a number to play your shot.</p>
@@ -419,6 +442,16 @@
       </main>
       <footer class="page-footer"><span>HANDCRICKET</span><span>MADE FOR THE LOVE OF THE GAME <span class="footer-star">✳</span></span></footer>
     </div>
+    <dialog id="innings-break-dialog" class="innings-break-dialog" aria-labelledby="innings-break-title">
+      <div class="innings-break-content">
+        <p class="eyebrow">INNINGS BREAK</p>
+        <h2 id="innings-break-title">1ST INNINGS COMPLETE — OVERS FINISHED!</h2>
+        <p id="innings-break-reason" class="innings-break-reason"></p>
+        <p id="innings-break-score"></p>
+        <p id="innings-break-target"></p>
+        <button id="innings-break-start" class="primary-button" type="button">Start 2nd Innings</button>
+      </div>
+    </dialog>
     <dialog id="welcome-dialog" class="account-dialog welcome-dialog" aria-labelledby="welcome-title">
       <div class="account-dialog-content">
         <p class="eyebrow">WELCOME TO THE CREASE</p>

@@ -17,6 +17,109 @@ let tossChoiceSent = false;
 let turnEndsAt = 0;
 let countdownTimer = 0;
 let lastTurn = null;
+let overNoticeTimer = 0;
+let inningsBreakTimer = 0;
+let activeBreakEndsAt = null;
+
+function mpRemainingOvers(remainingBalls) {
+  const overs = Math.floor(remainingBalls / 6);
+  const balls = remainingBalls % 6;
+  const parts = [];
+  if (overs) parts.push(`${overs} over${overs === 1 ? "" : "s"}`);
+  if (balls) parts.push(`${balls} ball${balls === 1 ? "" : "s"}`);
+  return `${parts.length ? parts.join(" ") : "0 balls"} left`;
+}
+
+function mpRenderCommentary(room) {
+  const entries = room.commentary || [];
+  const feed = mp$("#mp-commentary-feed");
+  mp$("#mp-commentary-count").textContent = entries.length;
+  feed.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-commentary";
+    empty.textContent = "The crowd is waiting. Make the first move.";
+    feed.append(empty);
+    return;
+  }
+  for (const entry of entries.slice(-30).reverse()) {
+    const row = document.createElement("li");
+    row.className = `commentary-entry${entry.out ? " wicket" : ""}${entry.type === "over" ? " over-divider" : ""}`;
+    const ball = document.createElement("span");
+    ball.className = "commentary-ball";
+    ball.textContent = entry.type === "over" ? "OVER" : `${entry.innings}.${entry.over}.${entry.ball}`;
+    const text = document.createElement("p");
+    if (entry.type === "over") {
+      const strong = document.createElement("strong");
+      strong.textContent = entry.description;
+      text.append(strong);
+    } else {
+      text.textContent = entry.description;
+    }
+    row.append(ball, text);
+    feed.append(row);
+  }
+}
+
+function mpShowOverComplete(details) {
+  const notice = mp$("#mp-arena-notice");
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
+  notice.classList.remove("innings-break-notice");
+  mp$("#mp-arena-notice-title").textContent = "OVER COMPLETE!";
+  mp$("#mp-arena-notice-line-one").textContent = `End of Over ${details.overNumber}`;
+  mp$("#mp-arena-notice-line-two").textContent = `${details.overRuns} run${details.overRuns === 1 ? "" : "s"} in this over`;
+  mp$("#mp-arena-notice-line-three").textContent =
+    `Score: ${details.runs}/${details.wickets} · ${mpRemainingOvers(details.remainingBalls)}`;
+  mp$("#mp-arena-notice-countdown").textContent = "";
+  notice.hidden = false;
+  window.clearTimeout(overNoticeTimer);
+  overNoticeTimer = window.setTimeout(() => { notice.hidden = true; }, 1500);
+  window.playGameSound?.("over");
+}
+
+function mpShowInningsBreak(details) {
+  if (!details) return;
+  const notice = mp$("#mp-arena-notice");
+  if (activeBreakEndsAt === details.endsAt) return;
+  activeBreakEndsAt = details.endsAt;
+  window.clearTimeout(overNoticeTimer);
+  window.clearInterval(inningsBreakTimer);
+  notice.classList.add("innings-break-notice");
+  mp$("#mp-arena-notice-title").textContent = details.reason === "all-out"
+    ? "1ST INNINGS COMPLETE — ALL OUT!"
+    : "1ST INNINGS COMPLETE — OVERS FINISHED!";
+  mp$("#mp-arena-notice-line-one").textContent = details.reason === "all-out"
+    ? "All Out!"
+    : `All ${details.oversLimit} Overs Completed!`;
+  mp$("#mp-arena-notice-line-two").textContent =
+    `1st Innings Final Score: ${details.runs}/${details.wickets} in ${Math.floor(details.balls / 6)}.${details.balls % 6} overs`;
+  mp$("#mp-arena-notice-line-three").textContent =
+    `Target to Win: ${details.target} runs in ${details.oversLimit} overs`;
+  notice.hidden = false;
+  const updateCountdown = () => {
+    const remaining = Math.max(0, Math.ceil((details.endsAt - Date.now()) / 1000));
+    mp$("#mp-arena-notice-countdown").textContent = remaining
+      ? `2nd Innings starting in ${remaining}...`
+      : "Switching innings…";
+  };
+  updateCountdown();
+  inningsBreakTimer = window.setInterval(updateCountdown, 100);
+}
+
+function mpClearInningsBreak() {
+  if (activeBreakEndsAt === null) return;
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
+  mp$("#mp-arena-notice").hidden = true;
+  mp$("#mp-arena-notice").classList.remove("innings-break-notice");
+}
+
+function mpWinnerName(winner, room = activeRoom) {
+  if (winner === "draw") return "The match is tied.";
+  if (room?.mode === "team") return `Team ${winner}`;
+  return room?.players.find((player) => player.team === winner)?.name || "The winner";
+}
 
 window.requestPlayerAuthentication = (credentials) => {
   if (!mpSocket.connected) return false;
@@ -43,6 +146,9 @@ window.logoutPlayerSession = () => {
     inviteLink = "";
     lastTurn = null;
     window.clearInterval(countdownTimer);
+    window.clearTimeout(overNoticeTimer);
+    window.clearInterval(inningsBreakTimer);
+    activeBreakEndsAt = null;
     window.showScreen("home-screen");
   }
   mpSocket.emit("auth:logout");
@@ -277,7 +383,10 @@ function mpRenderScorecard(room) {
     scorecard.append(card);
   });
   if (room.phase === "finished") {
-    const result = room.winner === "draw" ? "The match is a tie." : `${teamName(room.winner)} win the match!`;
+    const winnerName = mpWinnerName(room.winner, room);
+    const result = room.finishReason === "overs" && room.winner !== "draw"
+      ? `OVERS COMPLETED — ${winnerName} wins by ${room.winningMargin} run${room.winningMargin === 1 ? "" : "s"}!`
+      : room.winner === "draw" ? "The match is a tie." : `${winnerName} wins the match!`;
     mp$("#mp-message").textContent = result;
     mp$("#mp-role").textContent = "FULL TIME";
   }
@@ -286,6 +395,8 @@ function mpRenderScorecard(room) {
 function mpHandleState(room) {
   const previousPhase = activeRoom?.phase;
   activeRoom = room;
+  if (room.phase === "innings-break") mpShowInningsBreak(room.inningsBreak);
+  else if (previousPhase === "innings-break") mpClearInningsBreak();
   if (room.phase === "toss" && previousPhase !== "toss") {
     tossLocked = false;
     tossRevealed = false;
@@ -304,6 +415,7 @@ function mpHandleState(room) {
     mp$("#mp-lobby-message").textContent = `${room.players.length}/${room.teamSize * 2} players joined. Fill open slots with Computer teammates when ready.`;
   }
   if (room.phase !== "lobby") mpRenderScorecard(room);
+  mpRenderCommentary(room);
   if (room.phase === "toss") {
     const canCall = room.toss?.participants?.includes(room.selfId);
     mp$("#mp-toss-call-status").hidden = !(room.toss?.calls?.length || room.toss?.revealed);
@@ -320,10 +432,14 @@ function mpHandleState(room) {
       mp$("#mp-message").textContent = "Your team captain is making the toss call.";
     }
     if (room.toss?.revealed && room.toss.result && !tossRevealed) mpShowTossResult(room.toss.result);
-  } else if (room.phase === "match" || room.phase === "finished") {
+  } else if (room.phase === "match" || room.phase === "finished" || room.phase === "innings-break") {
     mp$("#mp-toss-call-status").hidden = true;
     mp$("#mp-toss-controls").hidden = true;
     if (!lastTurn?.canPlay || moveLocked) mp$("#mp-move-controls").hidden = true;
+    if (room.phase === "innings-break") {
+      mp$("#mp-move-controls").hidden = true;
+      mp$("#mp-role").textContent = "INNINGS BREAK";
+    }
   } else if (room.phase === "rematch-setup") {
     mp$("#mp-toss-call-status").hidden = true;
     mp$("#mp-toss-controls").hidden = true;
@@ -519,6 +635,11 @@ mpSocket.on("room:joined", ({ code, invite }) => {
   tossChoiceSent = false;
   moveLocked = false;
   lastTurn = null;
+  window.clearTimeout(overNoticeTimer);
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
+  mp$("#mp-arena-notice").hidden = true;
+  mp$("#mp-arena-notice").classList.remove("innings-break-notice");
   mpRenderTossCalls([]);
   if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
   mpShowScreen();
@@ -599,13 +720,19 @@ mpSocket.on("ball:result", (result) => {
   mp$("#mp-player-role").textContent = result.batterName === activeRoom?.players.find((player) => player.id === activeRoom.selfId)?.name
     ? "YOU · BATTER" : result.bowlerName === activeRoom?.players.find((player) => player.id === activeRoom.selfId)?.name ? "YOU · BOWLER" : "YOUR TEAM";
 });
+mpSocket.on("over:complete", (details) => {
+  window.setTimeout(() => mpShowOverComplete(details), 620);
+});
+mpSocket.on("innings:break", mpShowInningsBreak);
 mpSocket.on("innings:changed", ({ target }) => {
   mp$("#mp-message").textContent = `New innings. Chase ${target} to win!`;
   mpSetHands();
 });
-mpSocket.on("match:finished", ({ winner }) => {
-  const winnerName = winner === "draw" ? "The match is tied." : activeRoom?.mode === "team" ? `Team ${winner} wins!` : `${activeRoom?.players.find((player) => player.team === winner)?.name || "The winner"} wins!`;
-  mp$("#mp-message").textContent = winnerName;
+mpSocket.on("match:finished", ({ winner, reason, margin }) => {
+  const winnerName = mpWinnerName(winner);
+  mp$("#mp-message").textContent = reason === "overs" && winner !== "draw"
+    ? `OVERS COMPLETED — ${winnerName} wins by ${margin} run${margin === 1 ? "" : "s"}!`
+    : winner === "draw" ? winnerName : `${winnerName} wins the match!`;
   mp$("#mp-role").textContent = "FULL TIME";
   window.clearInterval(countdownTimer);
 });
@@ -652,6 +779,9 @@ mp$("#mp-leave").addEventListener("click", () => {
   lastTurn = null;
   if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
   window.clearInterval(countdownTimer);
+  window.clearTimeout(overNoticeTimer);
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
   window.showScreen("home-screen");
 });
 mp$("#review-form").addEventListener("submit", async (event) => {

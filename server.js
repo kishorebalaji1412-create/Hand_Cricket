@@ -201,6 +201,10 @@ function publicRoom(room) {
     inningsIndex: room.inningsIndex,
     target: room.target,
     winner: room.winner,
+    finishReason: room.finishReason,
+    winningMargin: room.winningMargin,
+    inningsBreak: room.inningsBreak,
+    commentary: room.commentary || [],
   };
 }
 
@@ -328,6 +332,7 @@ function makeInnings(battingTeam, bowlingTeam, room) {
     runs: 0,
     wickets: 0,
     balls: 0,
+    overRuns: 0,
     batterIndex: 0,
     bowlerIndex: 0,
     dismissed: [],
@@ -481,6 +486,10 @@ function startMatch(room) {
   room.inningsIndex = 0;
   room.target = null;
   room.winner = null;
+  room.finishReason = null;
+  room.winningMargin = 0;
+  room.inningsBreak = null;
+  room.commentary = [];
   room.toss = makeToss(room);
   sendRoomState(room);
   io.to(room.code).emit("match:started");
@@ -502,7 +511,7 @@ function currentActors(room) {
 function startTurn(room) {
   if (room.phase !== "match") return;
   const { batter, bowler } = currentActors(room);
-  if (!batter || !bowler) return void finishInnings(room);
+  if (!batter || !bowler) return void finishInnings(room, "all-out");
 
   const turn = { locks: new Map(), batter, bowler };
   room.turn = turn;
@@ -642,6 +651,10 @@ function startRematchToss(room, socket, overs) {
   room.inningsIndex = 0;
   room.target = null;
   room.winner = null;
+  room.finishReason = null;
+  room.winningMargin = 0;
+  room.inningsBreak = null;
+  room.commentary = [];
   room.turn = null;
   room.rematch = null;
   room.toss = makeToss(room);
@@ -684,10 +697,55 @@ function resolveTurn(room) {
     if (room.mode === "team") innings.dismissed.push(turn.batter.id);
   } else {
     innings.runs += runs;
+    innings.overRuns += runs;
     if (batterStats) batterStats.runs += runs;
   }
   if (room.mode === "team" && innings.balls % 6 === 0) {
     innings.bowlerIndex = (innings.bowlerIndex + 1) % teamPlayers(room, innings.bowlingTeam).length;
+  }
+  const bothZero = batterSign === 0 && bowlerSign === 0;
+  const ballNumber = (innings.balls - 1) % 6 + 1;
+  const overNumber = Math.floor((innings.balls - 1) / 6) + 1;
+  const oversDone = Number.isFinite(room.oversLimit) && innings.balls >= room.oversLimit * 6;
+  const wicketsDone = innings.wickets >= innings.wicketLimit;
+  const chaseDone = room.inningsIndex === 1 && innings.runs >= room.target;
+  const inningsDone = oversDone || wicketsDone || chaseDone;
+  const overFinished = innings.balls % 6 === 0;
+  let overNotification = null;
+  const ballDescription = bothZero
+    ? `${turn.batter.name} and ${turn.bowler.name} both threw 0; the batter is OUT.`
+    : out
+      ? `${turn.batter.name} is OUT; both played ${batterSign}.`
+      : zeroMirror
+        ? `ZERO MIRROR! ${turn.batter.name} scored ${runs} from the bowler's ${bowlerSign}.`
+        : `${turn.batter.name} scored ${runs} run${runs === 1 ? "" : "s"} with ${batterSign}.`;
+  room.commentary ||= [];
+  room.commentary.push({
+    type: "ball",
+    innings: room.inningsIndex + 1,
+    over: overNumber,
+    ball: ballNumber,
+    out,
+    description: ballDescription,
+  });
+  if (overFinished) {
+    const overRuns = innings.overRuns;
+    innings.overRuns = 0;
+    if (!inningsDone) {
+      overNotification = {
+        overNumber: innings.balls / 6,
+        overRuns,
+        runs: innings.runs,
+        wickets: innings.wickets,
+        remainingBalls: room.oversLimit * 6 - innings.balls,
+      };
+      room.commentary.push({
+        type: "over",
+        innings: room.inningsIndex + 1,
+        over: overNotification.overNumber,
+        description: `--- END OF OVER ${overNotification.overNumber} ---`,
+      });
+    }
   }
   io.to(room.code).emit("ball:result", {
     batterSign,
@@ -697,42 +755,66 @@ function resolveTurn(room) {
     runs,
     batterName: turn.batter.name,
     bowlerName: turn.bowler.name,
-    bothZero: batterSign === 0 && bowlerSign === 0,
+    bothZero,
     randomFallbacks,
+    overComplete: overNotification,
   });
+  if (overNotification) io.to(room.code).emit("over:complete", overNotification);
   room.turn = null;
   sendRoomState(room);
 
-  const oversDone = Number.isFinite(room.oversLimit) && innings.balls >= room.oversLimit * 6;
-  const wicketsDone = innings.wickets >= innings.wicketLimit;
-  const chaseDone = room.inningsIndex === 1 && innings.runs >= room.target;
   setTimeout(() => {
     if (room.phase !== "match") return;
-    if (oversDone || wicketsDone || chaseDone) void finishInnings(room);
+    if (inningsDone) void finishInnings(room, chaseDone ? "target" : wicketsDone ? "all-out" : "overs");
     else startTurn(room);
   }, 1700);
 }
 
-async function finishInnings(room) {
+async function finishInnings(room, reason = "all-out") {
   const innings = currentInnings(room);
   if (innings) innings.complete = true;
   if (room.inningsIndex === 0) {
     room.target = innings.runs + 1;
-    room.inningsIndex = 1;
-    room.innings.push(makeInnings(innings.bowlingTeam, innings.battingTeam, room));
+    room.phase = "innings-break";
+    room.turn = null;
+    room.inningsBreak = {
+      reason,
+      oversLimit: room.oversLimit,
+      runs: innings.runs,
+      wickets: innings.wickets,
+      balls: innings.balls,
+      target: room.target,
+      endsAt: Date.now() + 3000,
+    };
     sendRoomState(room);
-    io.to(room.code).emit("innings:changed", { target: room.target });
-    setTimeout(() => startTurn(room), 1200);
+    io.to(room.code).emit("innings:break", room.inningsBreak);
+    setTimeout(() => {
+      if (room.phase !== "innings-break") return;
+      room.inningsIndex = 1;
+      room.innings.push(makeInnings(innings.bowlingTeam, innings.battingTeam, room));
+      room.phase = "match";
+      room.inningsBreak = null;
+      sendRoomState(room);
+      io.to(room.code).emit("innings:changed", { target: room.target });
+      startTurn(room);
+    }, 3000);
     return;
   }
   const first = room.innings[0];
   const second = room.innings[1];
   room.phase = "finished";
   room.winner = second.runs > first.runs ? second.battingTeam : second.runs < first.runs ? first.battingTeam : "draw";
+  room.finishReason = reason;
+  room.winningMargin = Math.abs(first.runs - second.runs);
   room.turn = null;
   await recordRoomMatches(room);
   sendRoomState(room);
-  io.to(room.code).emit("match:finished", { winner: room.winner, innings: room.innings });
+  io.to(room.code).emit("match:finished", {
+    winner: room.winner,
+    innings: room.innings,
+    reason: room.finishReason,
+    margin: room.winningMargin,
+  });
 }
 
 function addBot(room, team) {
@@ -787,6 +869,7 @@ function makeRoom(socket, data) {
   const room = {
     code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
     phase: "lobby", players: new Map(), hostId: socket.id, innings: [], inningsIndex: 0, target: null, winner: null,
+    commentary: [], inningsBreak: null, finishReason: null, winningMargin: 0,
   };
   room.players.set(socket.id, {
     id: socket.id,

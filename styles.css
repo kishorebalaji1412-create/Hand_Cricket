@@ -78,6 +78,14 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 .account-status { min-height: 18px; margin: 3px 0 0; color: var(--blue); font-size: 11px; }
 #player-register-submit { width: 100%; }
 .profile-dialog { width: min(720px, calc(100% - 28px)); }
+.innings-break-dialog { width: min(520px, calc(100% - 28px)); padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13,39,84,.3); }
+.innings-break-dialog::backdrop { background: rgba(8,24,55,.62); }
+.innings-break-content { display: grid; gap: 12px; padding: 28px; text-align: center; }
+.innings-break-content .eyebrow { margin: 0; color: var(--blue); }
+.innings-break-content h2 { margin: 0; color: var(--blue-deep); font: 600 clamp(21px, 5vw, 29px)/1.15 var(--font-display); letter-spacing: -.04em; }
+.innings-break-content p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.innings-break-content .innings-break-reason { color: var(--blue) !important; font: 700 16px var(--font-display); }
+.innings-break-content .primary-button { margin-top: 5px; }
 .profile-dialog-heading, .profile-match-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .profile-dialog-heading .outline-button { min-height: 34px; }
 .profile-identity { margin: 9px 0 18px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
@@ -412,6 +420,31 @@ h1, h2, h3, p { margin-top: 0; }
 .arena-callout.impact-out { border-color: #b32939; color: white; background: #c83e49; box-shadow: 0 6px 20px rgba(143,27,42,.35); font-size: clamp(11px, 2vw, 16px); }
 .arena-callout.impact-runs { border-color: #e4b54a; color: #173a78; background: #fff4d4; font-size: clamp(12px, 2vw, 16px); }
 .arena-callout.impact-out, .arena-callout.impact-runs { animation: impact-stamp .32s cubic-bezier(.2,.8,.25,1.3) both; }
+.arena-notice {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 50%;
+  width: min(440px, calc(100% - 24px));
+  display: grid;
+  gap: 5px;
+  padding: 15px 18px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 9px;
+  color: var(--blue-deep);
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 9px 28px rgba(16,42,96,.28);
+  text-align: center;
+  pointer-events: none;
+}
+.arena-notice[hidden] { display: none; }
+.arena-notice-title { color: var(--blue); font: 700 clamp(16px, 3vw, 22px) var(--font-display); letter-spacing: .04em; }
+.arena-notice span { font-size: 11px; font-weight: 600; line-height: 1.45; }
+.arena-notice span:last-child:empty { display: none; }
+.arena-notice.innings-break-notice { width: min(520px, calc(100% - 20px)); gap: 8px; padding: 19px; border-color: #e8c667; }
+.arena-notice.innings-break-notice .arena-notice-title { font-size: clamp(14px, 2.5vw, 18px); }
+.arena-notice.innings-break-notice #mp-arena-notice-countdown { color: var(--blue); font: 700 14px var(--font-display); }
 .battle-arena.pumping .arena-hand .hand-image { animation: fist-pump .62s ease-in-out; }
 .battle-arena .arena-hand.idle .hand-image { animation: ready-bob 1.7s ease-in-out infinite; }
 .battle-arena .arena-hand.revealed .hand-image { animation: hand-reveal .48s cubic-bezier(.2,.8,.25,1.2) both; }
@@ -461,6 +494,8 @@ h1, h2, h3, p { margin-top: 0; }
 .commentary-entry p { margin: 0; color: #536681; font-size: 10px; line-height: 1.55; }
 .commentary-entry p strong { color: var(--ink); font-weight: 700; }
 .commentary-entry.wicket .commentary-ball, .commentary-entry.wicket p strong { color: var(--red); }
+.commentary-entry.over-divider { align-items: center; padding: 9px 8px; border: 1px solid #d7e3f5; border-radius: 4px; background: #edf4ff; }
+.commentary-entry.over-divider .commentary-ball, .commentary-entry.over-divider p strong { color: var(--blue); font-weight: 700; }
 .empty-commentary { padding: 14px 0; color: #71819a; font-size: 10px; line-height: 1.6; }
 .crowd-note { padding-top: 10px; border-top: 1px solid var(--line); color: #71819a; font-size: 8px; }
 .crowd-note span { margin-right: 5px; color: var(--gold-deep); }
@@ -630,6 +665,8 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-innings-card h3 { margin: 0 0 5px; color: var(--blue); font: 700 10px var(--font-display); }
 .mp-innings-card p { margin: 0; color: #546782; font-size: 10px; }
 .mp-play-card { max-width: 800px; margin: 0 auto; }
+.mp-commentary-card { min-height: 220px; margin: 14px auto 0; }
+.mp-commentary-card .commentary-feed { max-height: 230px; }
 .mp-controls { margin-top: 13px; }
 .mp-controls > p { margin-bottom: 10px; color: #536782; font-size: 11px; text-align: center; }
 .mp-controls .game-gesture-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -673,6 +710,7 @@ h1, h2, h3, p { margin-top: 0; }
   .mp-scorebar { gap: 8px 12px; padding: 12px; }
   .mp-scorebar strong { flex-basis: 100%; }
   .mp-scorecard { grid-template-columns: 1fr; }
+  .mp-commentary-card { min-height: 180px; }
   .mp-controls .game-gesture-grid { gap: 4px; }
   .mp-controls .gesture-images { width: clamp(42px, 11vw, 55px); height: clamp(45px, 11vw, 55px); }
   .mp-controls .gesture-button { min-height: 86px; }

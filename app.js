@@ -15,6 +15,7 @@ const state = {
   moveHistory: [],
   audioContext: null,
 };
+let overNoticeTimer = 0;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -286,7 +287,7 @@ function playSound(kind = "tap") {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const now = context.currentTime;
-  const notes = kind === "out" ? [280, 180] : kind === "run" ? [520, 760] : kind === "pump" ? [150, 88] : [390, 540];
+  const notes = kind === "out" ? [280, 180] : kind === "run" ? [520, 760] : kind === "pump" ? [150, 88] : kind === "over" ? [880, 1175] : [390, 540];
   oscillator.type = kind === "pump" ? "triangle" : "sine";
   oscillator.frequency.setValueAtTime(notes[0], now);
   oscillator.frequency.setValueAtTime(notes[1], now + .09);
@@ -298,6 +299,8 @@ function playSound(kind = "tap") {
   oscillator.start(now);
   oscillator.stop(now + .23);
 }
+
+window.playGameSound = playSound;
 
 function setSoundButtons() {
   for (const button of $$(".sound-button")) {
@@ -314,10 +317,14 @@ function toggleSound() {
 }
 
 function createInnings(batter, first = false) {
-  return { batter, runs: 0, wickets: 0, balls: 0, events: [], first, complete: false };
+  return { batter, runs: 0, wickets: 0, balls: 0, overRuns: 0, events: [], first, complete: false };
 }
 
 function startMatch() {
+  const inningsDialog = $("#innings-break-dialog");
+  if (inningsDialog.open) inningsDialog.close();
+  window.clearTimeout(overNoticeTimer);
+  $("#game-over-notice").hidden = true;
   Object.assign(state, getSetup(), {
     battingFirst: "you",
     inningsIndex: 0,
@@ -499,15 +506,37 @@ function renderCommentary() {
   }
   for (const event of allEvents.slice(0, 30)) {
     const row = document.createElement("li");
-    row.className = `commentary-entry${event.out ? " wicket" : ""}`;
+    row.className = `commentary-entry${event.out ? " wicket" : ""}${event.overEnd ? " over-divider" : ""}`;
     const ball = document.createElement("span");
     ball.className = "commentary-ball";
-    ball.textContent = `${event.inningsIndex + 1}.${event.overBall}`;
+    ball.textContent = event.overEnd ? "OVER" : `${event.inningsIndex + 1}.${event.overBall}`;
     const text = document.createElement("p");
-    text.innerHTML = event.description;
+    if (event.overEnd) {
+      const strong = document.createElement("strong");
+      strong.textContent = event.description;
+      text.append(strong);
+    } else {
+      text.innerHTML = event.description;
+    }
     row.append(ball, text);
     feed.append(row);
   }
+}
+
+function showOverComplete(innings, overNumber, overRuns) {
+  const notice = $("#game-over-notice");
+  const remainingBalls = Number.isFinite(state.oversLimit)
+    ? state.oversLimit * 6 - innings.balls
+    : null;
+  const remaining = remainingBalls === null
+    ? "Unlimited overs"
+    : `${Math.floor(remainingBalls / 6)} over${Math.floor(remainingBalls / 6) === 1 ? "" : "s"}${remainingBalls % 6 ? ` ${remainingBalls % 6} ball${remainingBalls % 6 === 1 ? "" : "s"}` : ""} left`;
+  $("#game-over-number").textContent = `End of Over ${overNumber}`;
+  $("#game-over-runs").textContent = `${overRuns} run${overRuns === 1 ? "" : "s"} in this over`;
+  $("#game-over-score").textContent = `Score: ${innings.runs}/${innings.wickets} · ${remaining}`;
+  notice.hidden = false;
+  window.clearTimeout(overNoticeTimer);
+  overNoticeTimer = window.setTimeout(() => { notice.hidden = true; }, 1500);
 }
 
 function playDelivery(userSign) {
@@ -549,6 +578,7 @@ function playDelivery(userSign) {
         : `${batterSign} meets ${bowlerSign} — ${userBatting ? "you're" : "computer is"} OUT!`;
     } else {
       innings.runs += runs;
+      innings.overRuns += runs;
       center.textContent = zeroMirror
         ? `ZERO MIRROR! +${runs} RUNS!`
         : runs === 6 ? "+6 SIX!" : runs === 10 ? "+10!" : `+${runs} RUNS!`;
@@ -574,7 +604,21 @@ function playDelivery(userSign) {
     const chasedTarget = state.inningsIndex === 1 && innings.runs >= state.innings[0].runs + 1;
     const oversFinished = Number.isFinite(state.oversLimit) && innings.balls >= state.oversLimit * 6;
     const wicketsFinished = innings.wickets >= state.wicketLimit;
-    if (chasedTarget || oversFinished || wicketsFinished) {
+    const inningsFinished = chasedTarget || oversFinished || wicketsFinished;
+    const overFinished = innings.balls % 6 === 0;
+    if (overFinished && !inningsFinished) {
+      const overNumber = innings.balls / 6;
+      const overRuns = innings.overRuns;
+      innings.overRuns = 0;
+      addCommentary({
+        overEnd: true,
+        overBall: `${overNumber}.6`,
+        description: `--- END OF OVER ${overNumber} ---`,
+      });
+      showOverComplete(innings, overNumber, overRuns);
+      playSound("over");
+    }
+    if (inningsFinished) {
       innings.complete = true;
       window.setTimeout(() => endInnings(), 1250);
     } else {
@@ -587,20 +631,38 @@ function playDelivery(userSign) {
         window.setTimeout(() => arena.classList.remove("returning"), 360);
         $("#game-choices").querySelectorAll("button").forEach((button) => { button.disabled = false; });
         state.deliveryLocked = false;
-      }, 1250);
+      }, overFinished ? 1500 : 1250);
     }
   }, 620);
 }
 
 function endInnings() {
   if (state.inningsIndex === 0) {
-    state.inningsIndex = 1;
-    state.innings.push(createInnings(state.battingFirst === "you" ? "computer" : "you"));
-    state.deliveryLocked = false;
-    updateGameScreen(`First innings complete: ${state.innings[0].runs} runs. Target: ${state.innings[0].runs + 1}.`);
+    const first = state.innings[0];
+    const allOut = first.wickets >= state.wicketLimit;
+    const dialog = $("#innings-break-dialog");
+    $("#innings-break-title").textContent = allOut
+      ? "1ST INNINGS COMPLETE — ALL OUT!"
+      : "1ST INNINGS COMPLETE — OVERS FINISHED!";
+    $("#innings-break-reason").textContent = allOut
+      ? "All Out!"
+      : `All ${state.oversLimit} Overs Completed!`;
+    $("#innings-break-score").textContent = `1st Innings Final Score: ${first.runs}/${first.wickets} in ${oversText(first.balls)} overs`;
+    const oversLabel = Number.isFinite(state.oversLimit) ? state.oversLimit : "unlimited";
+    $("#innings-break-target").textContent = `Target to Win: ${first.runs + 1} runs in ${oversLabel} overs`;
+    if (!dialog.open) dialog.showModal();
     return;
   }
   finishMatch();
+}
+
+function startSecondInnings() {
+  const dialog = $("#innings-break-dialog");
+  if (dialog.open) dialog.close();
+  state.inningsIndex = 1;
+  state.innings.push(createInnings(state.battingFirst === "you" ? "computer" : "you"));
+  state.deliveryLocked = false;
+  updateGameScreen(`First innings complete: ${state.innings[0].runs} runs. Target: ${state.innings[0].runs + 1}.`);
 }
 
 function finishMatch() {
@@ -608,7 +670,14 @@ function finishMatch() {
   const second = state.innings[1];
   const winner = second.runs > first.runs ? second.batter : first.batter;
   const userWon = winner === "you";
-  $("#winner-announcement").textContent = userWon ? "You win. What a chase!" : "Computer wins this one.";
+  const oversFinishedWithoutTarget = Number.isFinite(state.oversLimit) &&
+    second.balls >= state.oversLimit * 6 && second.runs < state.innings[0].runs + 1;
+  const winByRuns = first.runs - second.runs;
+  $("#winner-announcement").textContent = oversFinishedWithoutTarget && !userWon
+    ? `OVERS COMPLETED — Computer wins by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
+    : oversFinishedWithoutTarget
+      ? `OVERS COMPLETED — You win by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
+      : userWon ? "You win. What a chase!" : "Computer wins this one.";
   $("#summary-detail").textContent = second.runs > first.runs
     ? `${second.batter === "you" ? "You" : "Computer"} chased down ${first.runs + 1} with ${state.wicketLimit - second.wickets} wicket${state.wicketLimit - second.wickets === 1 ? "" : "s"} to spare.`
     : `${first.batter === "you" ? "Your" : "Computer's"} first-innings total was too much to chase.`;
@@ -750,9 +819,12 @@ $("#profile-pill").addEventListener("click", () => {
 $("#profile-close").addEventListener("click", () => $("#profile-dialog").close());
 $("#profile-logout").addEventListener("click", () => window.logoutPlayerSession?.());
 $("#profile-dialog-logout").addEventListener("click", () => window.logoutPlayerSession?.());
+$("#innings-break-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#start-match").addEventListener("click", startMatch);
 $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);
+$("#mp-sound-toggle").addEventListener("click", toggleSound);
+$("#innings-break-start").addEventListener("click", startSecondInnings);
 $("#review-form").addEventListener("submit", (event) => {
   if (!window.phase2HandlesReviews) postReview(event);
 });
