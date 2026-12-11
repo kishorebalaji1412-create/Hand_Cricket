@@ -297,9 +297,14 @@ async function resumePlayerSession(socket, data = {}) {
   }
 }
 
-async function logoutPlayer(socket) {
+async function logoutPlayer(socket, acknowledge) {
+  const respond = typeof acknowledge === "function" ? acknowledge : () => {};
   const email = socket.data.authenticatedEmail;
-  if (!email) return socket.emit("auth:logged-out");
+  if (!email) {
+    socket.emit("auth:logged-out");
+    respond({ ok: true });
+    return;
+  }
   try {
     const player = await storage.findPlayer(email);
     if (player && sessionMatches(player.sessionToken, socket.data.sessionToken)) {
@@ -311,9 +316,11 @@ async function logoutPlayer(socket) {
     delete socket.data.sessionToken;
     delete socket.data.playerProfile;
     socket.emit("auth:logged-out");
+    respond({ ok: true });
   } catch (error) {
     console.error("Could not release player session.", error);
     sendAuthError(socket, "STORAGE_ERROR", "Your session could not be released. Try again.");
+    respond({ ok: false, error: "Your session could not be released. Try again." });
   }
 }
 
@@ -382,10 +389,15 @@ function formatOvers(value) {
   return value === "unlimited" ? "Unlimited" : `${value} over${value === 1 ? "" : "s"}`;
 }
 
-async function recordSoloMatch(socket, data = {}) {
+async function recordSoloMatch(socket, data = {}, acknowledge) {
+  const respond = typeof acknowledge === "function" ? acknowledge : () => {};
   data = objectOrEmpty(data);
   const email = socket.data.authenticatedEmail;
-  if (!email) return sendAuthError(socket, "AUTH_REQUIRED", "Sign in before saving career stats.");
+  if (!email) {
+    sendAuthError(socket, "AUTH_REQUIRED", "Sign in before saving career stats.");
+    respond({ ok: false, retryable: false, error: "Sign in before saving career stats." });
+    return;
+  }
   if (
     typeof data.matchId !== "string" || data.matchId.length < 8 || data.matchId.length > 80 ||
     typeof data.opponent !== "string" || !data.opponent.trim() || data.opponent.length > 60 ||
@@ -395,12 +407,16 @@ async function recordSoloMatch(socket, data = {}) {
     !Number.isInteger(data.highScore) || data.highScore < 0 || data.highScore > data.userScore.runs ||
     !(data.overs === "unlimited" || (Number.isInteger(data.overs) && data.overs >= 1 && data.overs <= 10))
   ) {
-    return sendAuthError(socket, "INVALID_MATCH", "This match result could not be saved.");
+    sendAuthError(socket, "INVALID_MATCH", "This match result could not be saved.");
+    respond({ ok: false, retryable: false, error: "This match result could not be saved." });
+    return;
   }
   try {
     const player = await storage.findPlayer(email);
     if (!player || !sessionMatches(player.sessionToken, socket.data.sessionToken)) {
-      return sendAuthError(socket, "SESSION_INVALID", "Sign in again before saving career stats.");
+      sendAuthError(socket, "SESSION_INVALID", "Sign in again before saving career stats.");
+      respond({ ok: false, retryable: true, error: "Sign in again before saving career stats." });
+      return;
     }
     const ownScore = data.userScore;
     const opponentScore = data.opponentScore;
@@ -418,13 +434,14 @@ async function recordSoloMatch(socket, data = {}) {
       highScore: data.highScore,
       highScoreNotOut: ownScore.wickets === 0,
     };
-    if (updateCareerRecord(player, match)) {
-      await storage.savePlayer(player);
-      socket.emit("career:updated", publicPlayer(player));
-    }
+    if (updateCareerRecord(player, match)) await storage.savePlayer(player);
+    const profile = publicPlayer(player);
+    socket.emit("career:updated", profile);
+    respond({ ok: true, profile });
   } catch (error) {
     console.error("Could not save solo career match.", error);
     socket.emit("career:error", "Career stats could not be saved.");
+    respond({ ok: false, retryable: true, error: "Career stats could not be saved." });
   }
 }
 
@@ -919,8 +936,10 @@ function joinRoom(socket, data) {
 io.on("connection", (socket) => {
   socket.on("auth:register", (data) => { void registerOrSignIn(socket, data); });
   socket.on("auth:resume", (data) => { void resumePlayerSession(socket, data); });
-  socket.on("auth:logout", () => { void logoutPlayer(socket); });
-  socket.on("career:solo-match", (data) => { void recordSoloMatch(socket, data); });
+  socket.on("auth:logout", (acknowledge) => { void logoutPlayer(socket, acknowledge); });
+  socket.on("career:solo-match", (data, acknowledge) => {
+    void recordSoloMatch(socket, data, acknowledge);
+  });
   socket.on("room:create", (data = {}) => makeRoom(socket, data));
   socket.on("room:join", (data = {}) => joinRoom(socket, data));
   socket.on("room:fill-bots", () => {

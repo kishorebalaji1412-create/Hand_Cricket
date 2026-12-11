@@ -303,6 +303,35 @@ function toast(message) {
   toast.timer = window.setTimeout(() => el.classList.remove("visible"), 2600);
 }
 
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  const button = $("#theme-toggle");
+  button.textContent = isDark ? "🌙 Dark" : "☀️ Day";
+  button.setAttribute("aria-label", `Switch to ${isDark ? "day" : "dark"} theme`);
+  button.setAttribute("aria-pressed", String(isDark));
+}
+
+function initializeTheme() {
+  try {
+    applyTheme(localStorage.getItem("theme") === "dark" ? "dark" : "light");
+  } catch (error) {
+    console.warn("Could not read the saved theme preference.", error);
+    applyTheme("light");
+  }
+}
+
+function toggleTheme() {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(nextTheme);
+  try {
+    localStorage.setItem("theme", nextTheme);
+  } catch (error) {
+    console.error("Could not save the theme preference.", error);
+    toast("Theme changed, but this preference could not be saved.");
+  }
+}
+
 function playSound(kind = "tap") {
   if (!state.soundOn) return;
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -848,6 +877,7 @@ $("#profile-logout").addEventListener("click", () => window.logoutPlayerSession?
 $("#profile-dialog-logout").addEventListener("click", () => window.logoutPlayerSession?.());
 $("#innings-break-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#start-match").addEventListener("click", startMatch);
+$("#theme-toggle").addEventListener("click", toggleTheme);
 $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);
 $("#mp-sound-toggle").addEventListener("click", toggleSound);
@@ -855,6 +885,7 @@ $("#innings-break-start").addEventListener("click", startSecondInnings);
 $("#review-form").addEventListener("submit", (event) => {
   if (!window.phase2HandlesReviews) postReview(event);
 });
+initializeTheme();
 $("#play-again").addEventListener("click", startMatch);
 $("#change-mode").addEventListener("click", () => showScreen("home-screen"));
 $$(".back-button").forEach((button) => button.addEventListener("click", () => showScreen(button.dataset.screen)));
