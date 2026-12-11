@@ -22,6 +22,9 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 - Choose Classic (0–6) or Extended (0–10), overs, wickets, and computer difficulty.
 - Vs Computer keeps its existing toss and game flow, difficulty settings, live
   scoring and commentary.
+- Computer difficulty controls its choices: Easy plays randomly, Medium tends
+  to predict recent player signs, and Hard predicts recent signs and avoids the
+  predicted sign when batting.
 - For a private 1v1, create a room and share its five-character code or invite link.
   Choose 1–10 overs (2 by default). Live toss calls are shared immediately, while
   toss hands and ball choices stay secret until both players lock in; stalled
@@ -35,8 +38,15 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 - Matching nonzero signs are out, as are two zero signs. If the batter plays zero
   against a nonzero bowling sign, they score the bowler's sign; otherwise, the
   batter scores their own sign. The second innings chases the first score plus one.
+- Every completed six-ball over shows its runs and current score, adds an end-of-
+  over divider to commentary, and plays a chime when sound is enabled. An innings
+  break summarizes the first-innings score and target; online rooms show a
+  countdown before swapping roles. The final result calls out wins after the
+  overs limit is reached.
 - Hand artwork is loaded from the local `hand gestures/0.jpg`–`hand gestures/10.jpg`
-  files. Sound effects can be enabled from the toss or gameplay screen.
+  files. Sound effects can be enabled from the toss or gameplay screen. The
+  header theme control switches between Day and Dark themes and remembers the
+  selection in browser storage.
 - Player reviews are shared through the server and persisted in `reviews.json`
   (up to 40 reviews) when MongoDB is not configured.
 - Register or sign in with an email-based player profile to save career stats and
@@ -44,7 +54,8 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   a time; sign-in uses the email as an account identifier and does not verify
   email ownership. Player data and session tokens are kept in the server-only
   `players.json` file when MongoDB is not configured, while the current session
-  is cached in browser storage.
+  is cached in browser storage. Vs Computer, 1v1, and team results update the
+  profile's wins, losses, win rate, highest score, and match history.
 
 ## Persistence
 
