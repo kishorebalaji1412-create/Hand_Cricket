@@ -60,6 +60,10 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   `players.json` file when MongoDB is not configured, while the current session
   is cached in browser storage. Vs Computer, 1v1, and team results update the
   profile's wins, losses, win rate, highest score, and match history.
+- Player sign-in, session release, profile refresh, and match-history updates
+  use the `/api/player/auth`, `/api/player/logout`, `/api/player/me`, and
+  `/api/player/match` HTTP endpoints. Multiplayer Socket.io connections run
+  separately, so a delayed connection does not block sign-in or career updates.
 
 ## Persistence
 

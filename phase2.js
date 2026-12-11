@@ -3,10 +3,10 @@
 window.phase2HandlesReviews = true;
 
 const mp$ = (selector) => document.querySelector(selector);
-const mpSocket = io();
+const mpSocket = io({ transports: ["polling", "websocket"] });
 const SOLO_MATCH_OUTBOX_KEY = "hand-cricket-solo-match-outbox";
 const pendingSoloMatchIds = new Set();
-let playerSessionReady = false;
+const recordedRoomMatchIds = new Set();
 const roomFromInvite = new URLSearchParams(window.location.search).get("room");
 let activeRoom = null;
 let inviteLink = "";
@@ -129,7 +129,7 @@ function readSoloMatchOutbox() {
     const saved = JSON.parse(localStorage.getItem(SOLO_MATCH_OUTBOX_KEY) || "[]");
     if (!Array.isArray(saved) || saved.some((entry) =>
       !entry || typeof entry.email !== "string" || !entry.match ||
-      typeof entry.match.matchId !== "string"
+      typeof (entry.match.matchId || entry.match.id) !== "string"
     )) {
       throw new Error("The saved match queue has an invalid format.");
     }
@@ -156,29 +156,47 @@ function removeSoloMatchFromOutbox(email, matchId) {
   const entries = readSoloMatchOutbox();
   if (!entries) return;
   writeSoloMatchOutbox(entries.filter((entry) =>
-    entry.email.toLowerCase() !== email.toLowerCase() || entry.match.matchId !== matchId
+    entry.email.toLowerCase() !== email.toLowerCase() ||
+    (entry.match.matchId || entry.match.id) !== matchId
   ));
 }
 
 function submitSoloMatch(entry) {
-  const matchId = entry.match.matchId;
-  if (!mpSocket.connected || !playerSessionReady || pendingSoloMatchIds.has(matchId)) return;
+  const matchId = entry.match.matchId || entry.match.id;
+  const session = window.getStoredPlayerSession?.();
+  if (
+    !session?.sessionToken || session.email?.toLowerCase() !== entry.email.toLowerCase() ||
+    pendingSoloMatchIds.has(matchId)
+  ) return;
   pendingSoloMatchIds.add(matchId);
-  mpSocket.emit("career:solo-match", entry.match, (result = {}) => {
+  fetch("/api/player/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: session.email,
+      sessionToken: session.sessionToken,
+      matchResult: entry.match,
+    }),
+  }).then(async (response) => {
+    const result = await response.json();
     pendingSoloMatchIds.delete(matchId);
-    if (result.ok && result.profile?.email?.toLowerCase() === entry.email.toLowerCase()) {
-      window.updatePlayerProfile?.(result.profile);
+    if (response.ok && result.ok && result.player?.email?.toLowerCase() === entry.email.toLowerCase()) {
+      window.updatePlayerProfile?.(result.player);
       removeSoloMatchFromOutbox(entry.email, matchId);
       return;
     }
-    if (result.retryable === false) removeSoloMatchFromOutbox(entry.email, matchId);
+    if (response.status === 400 || response.status === 401) removeSoloMatchFromOutbox(entry.email, matchId);
     mpToast(result.error || "Your match finished, but career stats could not be synced yet.");
+  }).catch((error) => {
+    pendingSoloMatchIds.delete(matchId);
+    console.error("Could not sync the completed match.", error);
+    mpToast("Your match finished, but career stats could not be synced yet.");
   });
 }
 
 function flushSoloMatchOutbox() {
   const profile = window.playerProfile;
-  if (!profile?.email || !mpSocket.connected || !playerSessionReady) return;
+  if (!profile?.email || !window.getStoredPlayerSession?.()?.sessionToken) return;
   const entries = readSoloMatchOutbox();
   if (!entries) return;
   for (const entry of entries) {
@@ -186,13 +204,30 @@ function flushSoloMatchOutbox() {
   }
 }
 
-window.requestPlayerAuthentication = (credentials) => {
-  if (!mpSocket.connected) return false;
-  mpSocket.emit("auth:register", credentials);
-  return true;
+window.requestPlayerAuthentication = async (credentials) => {
+  const savedSession = window.getStoredPlayerSession?.();
+  const sessionToken = savedSession?.email?.toLowerCase() === credentials.email.toLowerCase()
+    ? savedSession.sessionToken
+    : undefined;
+  const response = await fetch("/api/player/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...credentials, sessionToken }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) {
+    throw new Error(result.error || "Player registration is temporarily unavailable.");
+  }
+  window.acceptPlayerSession?.(result.player, result.sessionToken);
+  if (mpSocket.connected) mpSocket.emit("auth:resume", {
+    email: result.player.email,
+    sessionToken: result.sessionToken,
+  });
+  flushSoloMatchOutbox();
+  return result;
 };
 
-window.reportSoloMatch = (match) => {
+function queueCareerMatch(match) {
   const email = window.playerProfile?.email;
   if (!email) {
     mpToast("Sign in before playing to save this match to your career stats.");
@@ -204,7 +239,10 @@ window.reportSoloMatch = (match) => {
     submitSoloMatch(entry);
     return;
   }
-  if (entries.some((entry) => entry.match.matchId === match.matchId && entry.email.toLowerCase() === email.toLowerCase())) {
+  const matchId = match.matchId || match.id;
+  if (entries.some((entry) =>
+    (entry.match.matchId || entry.match.id) === matchId && entry.email.toLowerCase() === email.toLowerCase()
+  )) {
     flushSoloMatchOutbox();
     return;
   }
@@ -214,12 +252,43 @@ window.reportSoloMatch = (match) => {
     return;
   }
   submitSoloMatch(entry);
-};
+}
+
+window.reportSoloMatch = queueCareerMatch;
+
+function mpRecordRoomMatch(room) {
+  if (!room.matchId || recordedRoomMatchIds.has(room.matchId)) return;
+  const player = room.players.find((entry) => entry.id === room.selfId);
+  if (!player || player.bot || !player.team) return;
+  const ownInnings = room.innings.find((innings) => innings.battingTeam === player.team);
+  const opponentTeam = player.team === "A" ? "B" : "A";
+  const opponentInnings = room.innings.find((innings) => innings.battingTeam === opponentTeam);
+  if (!ownInnings || !opponentInnings) return;
+  recordedRoomMatchIds.add(room.matchId);
+  const opponents = room.players.filter((entry) => entry.team === opponentTeam).map((entry) => entry.name);
+  const battingScores = room.innings.map((innings) => innings.battingStats?.[player.id]).filter(Boolean);
+  const runs = battingScores.reduce((total, score) => total + score.runs, 0);
+  const wickets = room.innings.reduce((total, innings) =>
+    total + (innings.bowlingStats?.[player.id]?.wickets || 0), 0);
+  const highScore = Math.max(0, ...battingScores.map((score) => score.runs));
+  queueCareerMatch({
+    id: room.matchId,
+    opponent: room.mode === "team" ? `Team ${opponentTeam} · ${opponents.join(", ")}` : opponents[0] || `Player ${opponentTeam}`,
+    score: `${ownInnings.runs}/${ownInnings.wickets} vs ${opponentInnings.runs}/${opponentInnings.wickets}`,
+    outcome: room.winner === "draw" ? "DRAW" : room.winner === player.team ? "WON" : "LOST",
+    overs: room.oversLimit,
+    mode: room.mode === "team" ? "TEAM MATCH" : "ONLINE 1V1",
+    runs,
+    wickets,
+    highScore,
+    highScoreNotOut: battingScores.some((score) => score.runs === highScore && score.wickets === 0),
+  });
+}
 
 window.logoutPlayerSession = () => {
   const shouldLeaveRoom = Boolean(activeRoom);
   const isConnected = mpSocket.connected;
-  playerSessionReady = false;
+  const session = window.getStoredPlayerSession?.();
   if (activeRoom) {
     activeRoom = null;
     inviteLink = "";
@@ -231,19 +300,19 @@ window.logoutPlayerSession = () => {
     window.showScreen("home-screen");
   }
   window.handlePlayerLogout?.();
-  if (!isConnected) {
-    mpToast("Signed out on this device. Reconnect to sign in again.");
-    return;
-  }
-  try {
-    if (shouldLeaveRoom) mpSocket.emit("room:leave");
-    mpSocket.emit("auth:logout", (result = {}) => {
-      if (!result.ok) mpToast(result.error || "The server could not release this player session.");
-    });
-  } catch (error) {
+  if (isConnected && shouldLeaveRoom) mpSocket.emit("room:leave");
+  if (!session) return;
+  fetch("/api/player/logout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(session),
+  }).then(async (response) => {
+    const result = await response.json();
+    if (!response.ok || !result.ok) mpToast(result.error || "The server could not release this player session.");
+  }).catch((error) => {
     console.error("Could not request server-side sign out.", error);
     mpToast("Signed out on this device, but the server could not be notified.");
-  }
+  });
 };
 
 function mpToast(message) {
@@ -487,6 +556,7 @@ function mpRenderScorecard(room) {
 function mpHandleState(room) {
   const previousPhase = activeRoom?.phase;
   activeRoom = room;
+  if (room.phase === "finished") mpRecordRoomMatch(room);
   if (room.phase === "innings-break") mpShowInningsBreak(room.inningsBreak);
   else if (previousPhase === "innings-break") mpClearInningsBreak();
   if (room.phase === "toss" && previousPhase !== "toss") {
@@ -682,16 +752,34 @@ async function mpLoadReviews() {
   }
 }
 
+async function mpRefreshPlayerProfile(session) {
+  try {
+    const query = new URLSearchParams({
+      email: session.email,
+      sessionToken: session.sessionToken,
+    });
+    const response = await fetch(`/api/player/me?${query}`);
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      if (response.status === 401) window.clearPlayerSession?.({ preserveProfile: true });
+      return;
+    }
+    window.acceptPlayerSession?.(result.player, session.sessionToken);
+    flushSoloMatchOutbox();
+  } catch (error) {
+    console.error("Could not refresh the player profile.", error);
+  }
+}
+
 mpSocket.on("connect", () => {
-  playerSessionReady = false;
   mp$("#mp-status").textContent = "Create a room or join with a friend's five-character code.";
   const savedSession = window.getStoredPlayerSession?.();
-  if (savedSession) mpSocket.emit("auth:resume", savedSession);
-  else window.showPlayerRegistration?.();
-});
-mpSocket.on("disconnect", () => {
-  playerSessionReady = false;
-  pendingSoloMatchIds.clear();
+  if (savedSession) {
+    mpSocket.emit("auth:resume", savedSession);
+    void mpRefreshPlayerProfile(savedSession);
+  } else if (!window.playerProfile) {
+    window.showPlayerRegistration?.();
+  }
 });
 mpSocket.on("connect_error", (error) => {
   console.error("Could not connect to the multiplayer server.", error);
@@ -701,7 +789,6 @@ mpSocket.on("connect_error", (error) => {
   }
 });
 mpSocket.on("auth:success", ({ profile, sessionToken }) => {
-  playerSessionReady = true;
   window.acceptPlayerSession?.(profile, sessionToken);
   flushSoloMatchOutbox();
   if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite) && !inviteJoinRequested) {
@@ -712,13 +799,9 @@ mpSocket.on("auth:success", ({ profile, sessionToken }) => {
   }
 });
 mpSocket.on("auth:error", (error) => {
-  if (["AUTH_REQUIRED", "SESSION_INVALID", "SESSION_ACTIVE"].includes(error?.code)) {
-    playerSessionReady = false;
-  }
   window.handlePlayerAuthError?.(error);
 });
 mpSocket.on("auth:logged-out", () => {
-  playerSessionReady = false;
   activeRoom = null;
   inviteLink = "";
   lastTurn = null;

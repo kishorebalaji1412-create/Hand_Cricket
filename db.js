@@ -59,6 +59,39 @@ function createJsonStorage(playersPath, reviewsPath) {
       players[email] = { ...player, email };
       writeJson(playersPath, players, 0o600);
     },
+    async acquirePlayerSession(player, sessionToken) {
+      const email = normalizePlayerEmail(player.email);
+      if (!email) throw new Error("Cannot authenticate a player without a valid email address");
+      const players = readPlayers();
+      const existingEntry = Object.entries(players).find(([key, savedPlayer]) =>
+        normalizePlayerEmail(savedPlayer?.email || key) === email
+      );
+      const existing = existingEntry?.[1] || null;
+      if (existing?.sessionActive && existing.sessionToken !== sessionToken) return null;
+      for (const [key, savedPlayer] of Object.entries(players)) {
+        if (key !== email && normalizePlayerEmail(savedPlayer?.email || key) === email) delete players[key];
+      }
+      const saved = {
+        ...(existing || {}),
+        ...player,
+        email,
+        sessionToken,
+        sessionActive: true,
+        stats: player.stats || existing?.stats || {},
+        matches: player.matches || existing?.matches || [],
+      };
+      players[email] = saved;
+      writeJson(playersPath, players, 0o600);
+      return saved;
+    },
+    async releasePlayerSession(email, sessionToken) {
+      const player = await this.findPlayer(email);
+      if (!player || player.sessionToken !== sessionToken) return false;
+      player.sessionActive = false;
+      player.sessionToken = null;
+      await this.savePlayer(player);
+      return true;
+    },
     async listReviews(limit) {
       return readReviews().slice(0, limit);
     },
@@ -97,6 +130,44 @@ async function createMongoStorage(uri) {
       const email = normalizePlayerEmail(player.email);
       if (!email) throw new Error("Cannot save a player without a valid email address");
       await players.replaceOne({ email }, { ...player, email }, { upsert: true });
+    },
+    async acquirePlayerSession(player, sessionToken) {
+      const email = normalizePlayerEmail(player.email);
+      if (!email) throw new Error("Cannot authenticate a player without a valid email address");
+      try {
+        const result = await players.updateOne(
+          {
+            email,
+            $or: [
+              { sessionActive: { $ne: true } },
+              { sessionToken },
+            ],
+          },
+          {
+            $set: {
+              ...player,
+              email,
+              sessionToken,
+              sessionActive: true,
+            },
+          },
+          { upsert: true },
+        );
+        if (!result.matchedCount && !result.upsertedCount) return null;
+        return players.findOne({ email });
+      } catch (error) {
+        if (error.code === 11000) return null;
+        throw error;
+      }
+    },
+    async releasePlayerSession(email, sessionToken) {
+      const normalizedEmail = normalizePlayerEmail(email);
+      if (!normalizedEmail || typeof sessionToken !== "string") return false;
+      const result = await players.updateOne(
+        { email: normalizedEmail, sessionToken },
+        { $set: { sessionActive: false, sessionToken: null } },
+      );
+      return result.matchedCount > 0;
     },
     async listReviews(limit) {
       return reviews

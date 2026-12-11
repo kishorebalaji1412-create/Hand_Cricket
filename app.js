@@ -862,13 +862,20 @@ $("#player-registration-form").addEventListener("submit", (event) => {
     nickname: String(fields.get("nickname") || "").trim(),
     preferredMode: Number(fields.get("preferredMode")),
   };
+  const submitButton = $("#player-register-submit");
   $("#player-email").value = credentials.email;
-  $("#player-register-submit").disabled = true;
-  $("#welcome-status").textContent = "Signing in and restoring your profile…";
-  if (!window.requestPlayerAuthentication?.(credentials)) {
-    $("#player-register-submit").disabled = false;
-    $("#welcome-status").textContent = "The player server is unavailable. Try again when reconnected.";
-  }
+  submitButton.disabled = true;
+  submitButton.textContent = "Signing in...";
+  $("#welcome-status").textContent = "Signing in...";
+  Promise.resolve(window.requestPlayerAuthentication?.(credentials)).catch((error) => {
+    console.error("Could not sign in the player.", error);
+    $("#welcome-status").textContent = error.message === "Failed to fetch"
+      ? "The player server is unavailable. Try again when reconnected."
+      : error.message || "Player registration is temporarily unavailable.";
+  }).finally(() => {
+    submitButton.disabled = false;
+    submitButton.textContent = "Continue to the match";
+  });
 });
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#profile-pill").addEventListener("click", () => {
