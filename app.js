@@ -364,6 +364,13 @@ function createInnings(batter, first = false) {
   return { batter, runs: 0, wickets: 0, balls: 0, overRuns: 0, events: [], first, complete: false };
 }
 
+function renderTossArenaLabels() {
+  const playerName = activePlayerDisplayName();
+  $("#toss-arena .arena-opponent .arena-role").textContent = "COMPUTER";
+  $("#toss-arena .arena-you .arena-role").textContent =
+    playerName === "You" ? "You" : `You · ${playerName}`;
+}
+
 function startMatch() {
   const inningsDialog = $("#innings-break-dialog");
   if (inningsDialog.open) inningsDialog.close();
@@ -380,6 +387,7 @@ function startMatch() {
   renderGestureChoices();
   const tossArena = $("#toss-arena");
   tossArena.classList.remove("pumping", "screen-shake");
+  renderTossArenaLabels();
   $("#toss-center").textContent = "READY?";
   renderReadyHands($("#toss-player-hand"), $("#toss-ai-hand"));
   $("#toss-message").textContent = "Call odd or even and choose your sign to flip the coin.";

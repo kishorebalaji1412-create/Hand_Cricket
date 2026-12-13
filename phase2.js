@@ -221,6 +221,17 @@ function mpRenderArenaRoles(turn = lastTurn) {
   const self = room.players.find((player) => player.id === room.selfId);
   const teamMode = room.mode === "team";
   const opponentTeam = self?.team === "A" ? "B" : self?.team === "B" ? "A" : null;
+  if (room.phase === "toss") {
+    if (teamMode) {
+      mp$("#mp-player-role").textContent = `Team ${self?.team || room.myTeam || "A"}`;
+      mp$("#mp-opponent-role").textContent = `Team ${opponentTeam || (self?.team === "A" ? "B" : "A")}`;
+    } else {
+      const opponent = room.players.find((player) => player.id !== self?.id);
+      mp$("#mp-player-role").textContent = self?.name ? `You · ${self.name}` : "You";
+      mp$("#mp-opponent-role").textContent = opponent?.name || "Opponent";
+    }
+    return;
+  }
   const ownRole = turn?.role || null;
   const opponentRole = ownRole === "batter"
     ? "bowler"
@@ -794,6 +805,7 @@ function mpRenderScorecard(room) {
 function mpHandleState(room) {
   const previousPhase = activeRoom?.phase;
   activeRoom = room;
+  mpRenderArenaRoles();
   if (room.phase === "finished") mpRecordRoomMatch(room);
   if (room.phase === "innings-break") mpShowInningsBreak(room.inningsBreak);
   else if (previousPhase === "innings-break") mpClearInningsBreak();
@@ -1206,6 +1218,19 @@ mpSocket.on("disconnect", () => {
   if (activeRoom) mp$("#mp-status").textContent = "Connection lost. Reconnect to continue the match.";
 });
 
+function mpLeaveRoom() {
+  mpSocket.emit("room:leave");
+  activeRoom = null;
+  inviteLink = "";
+  lastTurn = null;
+  if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
+  window.clearInterval(countdownTimer);
+  window.clearTimeout(mpOverNoticeTimer);
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
+  window.showScreen("home-screen");
+}
+
 mp$("#fill-team-bots").addEventListener("click", () => mpSocket.emit("room:fill-bots"));
 mp$("#mp-rematch").addEventListener("click", () => {
   if (!mp$("#mp-rematch").disabled) mpSocket.emit("room:rematch");
@@ -1226,18 +1251,8 @@ mp$("#copy-invite").addEventListener("click", async () => {
     mpToast(`Copy this invite link: ${inviteLink}`);
   }
 });
-mp$("#mp-leave").addEventListener("click", () => {
-  mpSocket.emit("room:leave");
-  activeRoom = null;
-  inviteLink = "";
-  lastTurn = null;
-  if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
-  window.clearInterval(countdownTimer);
-  window.clearTimeout(mpOverNoticeTimer);
-  window.clearInterval(inningsBreakTimer);
-  activeBreakEndsAt = null;
-  window.showScreen("home-screen");
-});
+mp$("#mp-leave").addEventListener("click", mpLeaveRoom);
+mp$("#mp-leave-after-match").addEventListener("click", mpLeaveRoom);
 mp$("#review-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

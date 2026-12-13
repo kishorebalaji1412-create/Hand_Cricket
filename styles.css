@@ -867,7 +867,8 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-toss-call-badge.is-own { border-color: var(--blue); color: var(--blue-deep); background: #e8f0ff; font-weight: 700; }
 .mp-toss-call-badge small { margin-left: 5px; color: #7588a5; font-size: 8px; text-transform: uppercase; }
 .mp-rematch-panel { display: grid; justify-items: center; gap: 8px; margin: 18px auto; text-align: center; }
-.mp-rematch-panel .primary-button { min-width: 210px; padding: 13px 22px; font-size: 14px; }
+.mp-rematch-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.mp-rematch-panel .mp-rematch-actions > button { min-width: 210px; padding: 13px 22px; font-size: 14px; }
 .mp-rematch-panel[hidden] { display: none; }
 .mp-rematch-dialog { width: min(440px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13, 39, 84, .3); }
 .mp-rematch-dialog::backdrop { background: rgba(8, 24, 55, .58); }
