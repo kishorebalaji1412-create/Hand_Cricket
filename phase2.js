@@ -126,6 +126,7 @@ function mpRemainingOvers(remainingBalls) {
 function mpRenderCommentary(room) {
   const entries = room.commentary || [];
   const feed = mp$("#mp-commentary-feed");
+  const lastBallText = mp$("#mp-last-ball-text");
   mp$("#mp-commentary-count").textContent = entries.length;
   feed.replaceChildren();
   if (!entries.length) {
@@ -133,6 +134,7 @@ function mpRenderCommentary(room) {
     empty.className = "empty-commentary";
     empty.textContent = "The crowd is waiting. Make the first move.";
     feed.append(empty);
+    lastBallText.textContent = "Waiting for the first delivery…";
     return;
   }
   for (const entry of entries.slice(-30).reverse()) {
@@ -152,6 +154,8 @@ function mpRenderCommentary(room) {
     row.append(ball, text);
     feed.append(row);
   }
+  const latestEntry = entries[entries.length - 1];
+  mp$("#mp-last-ball-text").textContent = latestEntry?.description || "Waiting for the first delivery…";
 }
 
 function mpShowOverComplete(details) {

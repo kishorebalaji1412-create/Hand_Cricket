@@ -791,6 +791,11 @@ h1, h2, h3, p { margin-top: 0; }
   color: #e4edff;
   background: #203b63;
 }
+:root[data-theme="dark"] .mp-last-ball {
+  border-color: #405574;
+  color: #e7eefb;
+  background: #1c2b43;
+}
 :root[data-theme="dark"] .toast {
   border-color: #435774;
   color: var(--ink);
@@ -857,9 +862,13 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-innings-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: white; }
 .mp-innings-card h3 { margin: 0 0 5px; color: var(--blue); font: 700 10px var(--font-display); }
 .mp-innings-card p { margin: 0; color: #546782; font-size: 10px; }
-.mp-play-card { max-width: 800px; margin: 0 auto; }
+.mp-match-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+.mp-play-card { width: 100%; max-width: none; margin: 0; }
 .mp-commentary-card { min-height: 220px; margin: 14px auto 0; }
 .mp-commentary-card .commentary-feed { max-height: 230px; }
+.mp-last-ball { display: none; }
+.mp-last-ball-label { flex: 0 0 auto; color: var(--gold-deep); font: 700 8px var(--font-display); letter-spacing: .12em; }
+.mp-last-ball-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-controls { margin-top: 13px; }
 .mp-controls > p { margin-bottom: 10px; color: #536782; font-size: 11px; text-align: center; }
 .mp-controls .game-gesture-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -890,6 +899,28 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-teams[hidden], .mp-lobby[hidden], .mp-match[hidden], .mp-controls[hidden], .mp-controls [hidden] { display: none !important; }
 .mp-controls:not([hidden]) { display: block; }
 #mp-lobby:not([hidden]) { display: block !important; }
+@media (min-width: 960px) {
+  .mp-match-layout { grid-template-columns: minmax(0, 65fr) minmax(230px, 35fr); align-items: start; }
+  .mp-commentary-card { margin: 0; }
+  .mp-last-ball { display: none !important; }
+}
+@media (max-width: 959px) {
+  .mp-last-ball {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: -4px 0 10px;
+    padding: 8px 11px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--ink);
+    background: var(--panel-light);
+    font-size: 10px;
+  }
+  .mp-commentary-card { width: 100%; min-height: 220px; margin: 14px 0 0; }
+  .mp-commentary-card .commentary-feed { max-height: 220px; }
+}
 @media (max-width: 760px) {
   .multiplayer-card { padding: 19px 17px; }
 }

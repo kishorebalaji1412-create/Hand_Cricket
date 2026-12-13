@@ -254,24 +254,29 @@
               <span id="mp-target" hidden></span>
             </div>
             <div id="mp-scorecard" class="mp-scorecard" aria-live="polite"></div>
-            <div class="play-card mp-play-card">
-              <div class="play-status">
-                <span id="mp-role" class="turn-indicator">Waiting for toss…</span>
-                <span id="mp-countdown" class="delivery-label" aria-live="polite"></span>
-              </div>
-              <div id="mp-arena" class="battle-arena match-arena" role="group" aria-label="Multiplayer battlefield">
-                <div class="arena-side arena-opponent"><span id="mp-opponent-role" class="arena-role">BOWLER</span><div id="mp-opponent-hand" class="arena-hand opponent-hand" aria-label="Opponent's hand"></div></div>
-                <div class="arena-midline" aria-hidden="true"></div>
-                <div id="mp-center" class="arena-callout" aria-live="polite">READY?</div>
-                <div class="arena-side arena-you"><div id="mp-player-hand" class="arena-hand" aria-label="Your hand"></div><span id="mp-player-role" class="arena-role">BATTER</span></div>
-                <div id="mp-arena-notice" class="arena-notice" role="status" aria-live="polite" hidden>
-                  <strong id="mp-arena-notice-title" class="arena-notice-title"></strong>
-                  <span id="mp-arena-notice-line-one"></span>
-                  <span id="mp-arena-notice-line-two"></span>
-                  <span id="mp-arena-notice-line-three"></span>
-                  <span id="mp-arena-notice-countdown"></span>
+            <div class="mp-match-layout">
+              <div class="play-card mp-play-card">
+                <div class="play-status">
+                  <span id="mp-role" class="turn-indicator">Waiting for toss…</span>
+                  <span id="mp-countdown" class="delivery-label" aria-live="polite"></span>
                 </div>
-              </div>
+                <div id="mp-arena" class="battle-arena match-arena" role="group" aria-label="Multiplayer battlefield">
+                  <div class="arena-side arena-opponent"><span id="mp-opponent-role" class="arena-role">BOWLER</span><div id="mp-opponent-hand" class="arena-hand opponent-hand" aria-label="Opponent's hand"></div></div>
+                  <div class="arena-midline" aria-hidden="true"></div>
+                  <div id="mp-center" class="arena-callout" aria-live="polite">READY?</div>
+                  <div class="arena-side arena-you"><div id="mp-player-hand" class="arena-hand" aria-label="Your hand"></div><span id="mp-player-role" class="arena-role">BATTER</span></div>
+                  <div id="mp-arena-notice" class="arena-notice" role="status" aria-live="polite" hidden>
+                    <strong id="mp-arena-notice-title" class="arena-notice-title"></strong>
+                    <span id="mp-arena-notice-line-one"></span>
+                    <span id="mp-arena-notice-line-two"></span>
+                    <span id="mp-arena-notice-line-three"></span>
+                    <span id="mp-arena-notice-countdown"></span>
+                  </div>
+                </div>
+                <div id="mp-last-ball" class="mp-last-ball" aria-live="polite">
+                  <span class="mp-last-ball-label">LAST BALL</span>
+                  <span id="mp-last-ball-text" class="mp-last-ball-text">Waiting for the first delivery…</span>
+                </div>
               <div id="mp-toss-controls" class="mp-controls" hidden>
                 <p>Choose your toss hand. Your Odd or Even call is assigned automatically.</p>
                 <div id="mp-toss-choices" class="gesture-grid game-gesture-grid control-dock"></div>
@@ -286,16 +291,17 @@
                 <div id="mp-move-choices" class="gesture-grid game-gesture-grid control-dock"></div>
               </div>
               <p id="mp-message" class="game-message" aria-live="polite">Waiting for players…</p>
-            </div>
-            <aside class="commentary-card mp-commentary-card" aria-labelledby="mp-commentary-title">
-              <div class="commentary-heading">
-                <div><p class="eyebrow">BALL BY BALL</p><h2 id="mp-commentary-title">Commentary</h2></div>
-                <span id="mp-commentary-count" class="commentary-count">0</span>
               </div>
-              <ol id="mp-commentary-feed" class="commentary-feed" aria-live="polite">
-                <li class="empty-commentary">The crowd is waiting. Make the first move.</li>
-              </ol>
-            </aside>
+              <aside class="commentary-card mp-commentary-card" aria-labelledby="mp-commentary-title">
+                <div class="commentary-heading">
+                  <div><p class="eyebrow">BALL BY BALL</p><h2 id="mp-commentary-title">Commentary</h2></div>
+                  <span id="mp-commentary-count" class="commentary-count">0</span>
+                </div>
+                <ol id="mp-commentary-feed" class="commentary-feed" aria-live="polite">
+                  <li class="empty-commentary">The crowd is waiting. Make the first move.</li>
+                </ol>
+              </aside>
+            </div>
             <section id="mp-rematch-panel" class="mp-rematch-panel" aria-label="Post-match actions" hidden>
               <div class="mp-rematch-actions">
                 <button id="mp-rematch" class="primary-button" type="button">Rematch</button>
