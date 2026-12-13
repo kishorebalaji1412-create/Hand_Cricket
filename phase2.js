@@ -1,33 +1,37 @@
 "use strict";
 
-const roomButtonActions = {
-  "create-online-room": ["create", "online"],
-  "join-online-room": ["join", "online"],
-  "create-team-room": ["create", "team"],
-  "join-team-room": ["join", "team"],
-};
+try {
+  const roomButtonActions = {
+    "create-online-room": ["create", "online"],
+    "join-online-room": ["join", "online"],
+    "create-team-room": ["create", "team"],
+    "join-team-room": ["join", "team"],
+  };
 
-document.addEventListener("click", (event) => {
-  const button = event.target instanceof Element
-    ? event.target.closest("button[id]")
-    : null;
-  const action = button && Object.hasOwn(roomButtonActions, button.id)
-    ? roomButtonActions[button.id]
-    : null;
-  if (!action) return;
-  event.preventDefault();
-  event.stopPropagation();
-  if (button.disabled) return;
-  if (typeof window.requestMultiplayerRoom !== "function") {
-    const error = button.closest(".multiplayer-card")?.querySelector('[role="alert"]');
-    if (error) {
-      error.textContent = "The room feature could not be loaded. Refresh and try again.";
-      error.hidden = false;
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element
+      ? event.target.closest("button[id]")
+      : null;
+    const action = button && Object.hasOwn(roomButtonActions, button.id)
+      ? roomButtonActions[button.id]
+      : null;
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (button.disabled) return;
+    if (typeof window.requestMultiplayerRoom !== "function") {
+      const error = button.closest(".multiplayer-card")?.querySelector('[role="alert"]');
+      if (error) {
+        error.textContent = "The room feature could not be loaded. Refresh and try again.";
+        error.hidden = false;
+      }
+      return;
     }
-    return;
-  }
-  void window.requestMultiplayerRoom(...action, button);
-}, true);
+    void window.requestMultiplayerRoom(...action, button);
+  }, true);
+} catch (err) {
+  alert(err instanceof Error ? err.message : String(err));
+}
 
 window.phase2HandlesReviews = true;
 

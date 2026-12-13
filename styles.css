@@ -922,6 +922,7 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-rematch-dialog .primary-button { margin-top: 8px; }
 .mp-countdown-warning { color: var(--red) !important; }
 .mp-teams[hidden], .mp-lobby[hidden], .mp-match[hidden], .mp-controls [hidden] { display: none !important; }
+#mp-lobby:not([hidden]) { display: block !important; }
 @media (max-width: 760px) {
   .multiplayer-card { padding: 19px 17px; }
 }
