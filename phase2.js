@@ -33,8 +33,6 @@ try {
   alert(err instanceof Error ? err.message : String(err));
 }
 
-window.phase2HandlesReviews = true;
-
 window.applyAuthenticatedPlayer = (result) => {
   if (!result?.player || typeof result.sessionToken !== "string") {
     throw new Error("The player server returned an incomplete sign-in response.");
@@ -959,50 +957,6 @@ function mpShowTossResult(result) {
   }
 }
 
-function mpReviewItem(review) {
-  const item = document.createElement("article");
-  item.className = "review-item";
-  const heading = document.createElement("div");
-  heading.className = "review-item-heading";
-  const name = document.createElement("strong");
-  name.textContent = review.name;
-  const stars = document.createElement("span");
-  stars.className = "review-stars";
-  stars.setAttribute("aria-label", `${review.rating} out of 5 stars`);
-  stars.textContent = `${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}`;
-  heading.append(name, stars);
-  const comment = document.createElement("p");
-  comment.textContent = review.comment;
-  item.append(heading, comment);
-  return item;
-}
-
-async function mpLoadReviews() {
-  const list = mp$("#review-list");
-  try {
-    const response = await fetch("/api/reviews");
-    const reviews = await response.json();
-    if (!response.ok || !Array.isArray(reviews)) throw new Error(reviews.error || "Invalid reviews response.");
-    mp$("#review-count").textContent = `${reviews.length} review${reviews.length === 1 ? "" : "s"}`;
-    list.replaceChildren();
-    if (!reviews.length) {
-      const empty = document.createElement("p");
-      empty.className = "reviews-empty";
-      empty.textContent = "No reviews yet. Be the first to share what you think of the game.";
-      list.append(empty);
-      return;
-    }
-    reviews.forEach((review) => list.append(mpReviewItem(review)));
-  } catch (error) {
-    console.error("Could not load public reviews.", error);
-    list.replaceChildren();
-    const failure = document.createElement("p");
-    failure.className = "reviews-empty";
-    failure.textContent = "Public reviews are temporarily unavailable.";
-    list.append(failure);
-  }
-}
-
 async function mpRefreshPlayerProfile(session) {
   try {
     const query = new URLSearchParams({
@@ -1247,39 +1201,7 @@ mp$("#copy-invite").addEventListener("click", async () => {
 });
 mp$("#mp-leave").addEventListener("click", mpLeaveRoom);
 mp$("#mp-leave-after-match").addEventListener("click", mpLeaveRoom);
-mp$("#review-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const fields = new FormData(form);
-  const review = {
-    name: String(fields.get("name") || "").trim(),
-    rating: Number(fields.get("rating")),
-    comment: String(fields.get("comment") || "").trim(),
-  };
-  if (!review.name || review.name.length > 40 || !review.comment || review.comment.length > 400 ||
-      !Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5) {
-    mpToast("Please add your name, a rating, and a review of up to 400 characters.");
-    return;
-  }
-  try {
-    const response = await fetch("/api/reviews", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(review),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Review could not be saved.");
-    form.reset();
-    await mpLoadReviews();
-    mpToast("Thanks for sharing your review!");
-  } catch (error) {
-    console.error("Could not post public review.", error);
-    mpToast(error.message || "Your review could not be saved.");
-  }
-});
-
 if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite)) {
   mp$("#online-room-code").value = roomFromInvite.toUpperCase();
   mp$("#mp-status").textContent = "Invite code filled in. Enter your name and join the room.";
 }
-mpLoadReviews();

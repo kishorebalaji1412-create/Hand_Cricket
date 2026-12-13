@@ -809,76 +809,6 @@ function finishMatch() {
   showScreen("summary-screen");
 }
 
-function loadReviews() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("hand-cricket-reviews") || "[]");
-    return Array.isArray(saved) ? saved.filter((review) =>
-      review && typeof review.name === "string" && typeof review.comment === "string" &&
-      Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5,
-    ).slice(0, 40) : [];
-  } catch (error) {
-    console.warn("Could not read saved reviews.", error);
-    return [];
-  }
-}
-
-function renderReviews() {
-  const reviews = loadReviews();
-  $("#review-count").textContent = `${reviews.length} review${reviews.length === 1 ? "" : "s"}`;
-  const list = $("#review-list");
-  list.replaceChildren();
-  if (!reviews.length) {
-    const empty = document.createElement("p");
-    empty.className = "reviews-empty";
-    empty.textContent = "No reviews yet. Be the first to share what you think of the game.";
-    list.append(empty);
-    return;
-  }
-  for (const review of reviews) {
-    const item = document.createElement("article");
-    item.className = "review-item";
-    const heading = document.createElement("div");
-    heading.className = "review-item-heading";
-    const name = document.createElement("strong");
-    name.textContent = review.name;
-    const stars = document.createElement("span");
-    stars.className = "review-stars";
-    stars.setAttribute("aria-label", `${review.rating} out of 5 stars`);
-    stars.textContent = `${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}`;
-    heading.append(name, stars);
-    const comment = document.createElement("p");
-    comment.textContent = review.comment;
-    item.append(heading, comment);
-    list.append(item);
-  }
-}
-
-function postReview(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const formData = new FormData(form);
-  const review = {
-    name: String(formData.get("name")).trim(),
-    rating: Number(formData.get("rating")),
-    comment: String(formData.get("comment")).trim(),
-  };
-  if (!review.name || !review.comment || !Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5) {
-    toast("Please add your name, a rating, and a review.");
-    return;
-  }
-  try {
-    const reviews = loadReviews();
-    reviews.unshift(review);
-    localStorage.setItem("hand-cricket-reviews", JSON.stringify(reviews.slice(0, 40)));
-    renderReviews();
-    form.reset();
-    toast("Thanks for sharing your review!");
-  } catch (error) {
-    console.error("Could not save your review.", error);
-    toast("Your review could not be saved on this device.");
-  }
-}
-
 document.addEventListener("change", (event) => {
   if (event.target.matches('input[type="radio"]')) updateSelectedControls();
 });
@@ -983,9 +913,6 @@ $("#innings-break-start").addEventListener("click", startSecondInnings);
     window.requestMultiplayerRoom(action, mode);
   });
 });
-$("#review-form").addEventListener("submit", (event) => {
-  if (!window.phase2HandlesReviews) postReview(event);
-});
 initializeTheme();
 $("#play-again").addEventListener("click", startComputerMatch);
 $("#change-mode").addEventListener("click", () => {
@@ -1013,4 +940,3 @@ window.setInterval(() => {
     });
   }, 180);
 }, 1200);
-renderReviews();

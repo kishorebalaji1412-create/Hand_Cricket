@@ -253,7 +253,7 @@ h1, h2, h3, p { margin-top: 0; }
 .setup-footer { margin-top: 25px; padding-top: 19px; border-top: 1px solid var(--line); }
 .setup-footer > span { color: var(--muted); font-size: 10px; }
 .tip-icon { margin-right: 6px; color: var(--gold-deep); }
-.primary-button, .outline-button, .secondary-button {
+.primary-button, .outline-button {
   min-height: 43px;
   padding: 0 17px;
   border: 1px solid var(--gold);
@@ -264,37 +264,12 @@ h1, h2, h3, p { margin-top: 0; }
   font: 700 11px var(--font-display);
   cursor: pointer;
 }
-.primary-button:hover, .secondary-button:hover { transform: translateY(-2px); background: #ffda7c; box-shadow: 0 8px 18px rgba(217,151,21,.28); }
-.primary-button span, .secondary-button span { margin-left: 14px; font-size: 14px; }
+.primary-button:hover { transform: translateY(-2px); background: #ffda7c; box-shadow: 0 8px 18px rgba(217,151,21,.28); }
+.primary-button span { margin-left: 14px; font-size: 14px; }
 .outline-button { color: var(--blue); border-color: #c6d5eb; background: white; box-shadow: none; }
 .outline-button:hover { transform: translateY(-2px); border-color: var(--blue); color: var(--blue-deep); background: #f2f6ff; box-shadow: 0 6px 15px rgba(25,70,143,.1); }
 
-.reviews-section { margin: 24px 0 0; }
-.reviews-drawer { border-top: 1px solid #d8e2f0; border-bottom: 1px solid #d8e2f0; }
-.reviews-drawer summary { display: flex; align-items: center; justify-content: space-between; padding: 19px 2px; cursor: pointer; list-style: none; }
-.reviews-drawer summary::-webkit-details-marker { display: none; }
-.reviews-drawer summary > span:first-child { display: flex; align-items: baseline; gap: 12px; }
-.reviews-drawer summary .eyebrow { margin: 0; color: var(--blue); font-size: 8px; }
-.reviews-drawer summary strong { color: var(--ink); font: 600 14px var(--font-display); }
-.review-count { color: var(--muted); font-size: 10px; }
-.drawer-toggle { color: var(--blue); font: 300 22px var(--font-display); transition: transform .2s; }
-.reviews-drawer[open] .drawer-toggle { transform: rotate(45deg); }
-.reviews-content { display: grid; grid-template-columns: 1fr .85fr; gap: 60px; padding: 8px 2px 28px; }
-.review-list { display: grid; align-content: start; gap: 11px; }
-.review-item { padding: 13px 15px; border: 1px solid var(--line); border-radius: 5px; background: white; box-shadow: 0 5px 15px rgba(23,55,104,.04); }
-.review-item-heading { display: flex; align-items: center; justify-content: space-between; }
-.review-item-heading strong { color: var(--ink); font: 600 12px var(--font-display); }
-.review-stars { color: var(--gold-deep); font-size: 11px; letter-spacing: .08em; }
-.review-item p { margin: 8px 0 0; color: #526581; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
-.reviews-empty { color: var(--muted); font-size: 12px; line-height: 1.7; }
-.review-form { display: grid; gap: 8px; }
-.review-form h3 { margin: 0 0 3px; color: var(--ink); font: 600 15px var(--font-display); }
 .field-label { color: #526581; font-size: 10px; font-weight: 600; }
-.review-form input, .review-form select, .review-form textarea { width: 100%; padding: 10px 11px; border: 1px solid #d6e0ed; border-radius: 4px; color: var(--ink); background: #f8faff; font-size: 11px; }
-.review-form input::placeholder, .review-form textarea::placeholder { color: #8998ad; }
-.review-form textarea { resize: vertical; }
-.secondary-button { min-height: 38px; justify-self: start; margin-top: 4px; }
-.storage-note { margin: 0; color: #8493a8; font-size: 9px; }
 
 .page-footer { display: flex; justify-content: space-between; padding: 23px 0; color: #7888a1; font: 600 8px var(--font-display); letter-spacing: .13em; }
 .footer-star { margin-left: 4px; color: var(--gold-deep); }
@@ -576,7 +551,6 @@ h1, h2, h3, p { margin-top: 0; }
   .hero-stats { gap: 15px; }
   .setup-card { padding: 23px 22px 18px; }
   .setup-grid { column-gap: 18px; }
-  .reviews-content { gap: 24px; }
   .match-layout { grid-template-columns: 1fr; }
   .commentary-card { min-height: 220px; }
   .commentary-feed { max-height: 190px; }
@@ -606,9 +580,6 @@ h1, h2, h3, p { margin-top: 0; }
   .setup-footer { align-items: flex-start; gap: 12px; }
   .setup-footer > span { max-width: 105px; line-height: 1.5; }
   .setup-footer .primary-button { padding: 0 11px; font-size: 10px; }
-  .reviews-drawer summary > span:first-child { flex-wrap: wrap; gap: 8px; }
-  .reviews-drawer summary .eyebrow { flex-basis: 100%; }
-  .reviews-content { grid-template-columns: 1fr; gap: 22px; }
   .page-footer { font-size: 7px; }
   .game-topline { min-height: 59px; padding: 0 9px; }
   .match-tag { font-size: 8px; }
@@ -688,7 +659,6 @@ h1, h2, h3, p { margin-top: 0; }
   color: var(--ink);
   background: #17243a;
 }
-:root[data-theme="dark"] .review-item,
 :root[data-theme="dark"] .mp-innings-card,
 :root[data-theme="dark"] .mp-teams section {
   border-color: var(--line);
@@ -716,7 +686,6 @@ h1, h2, h3, p { margin-top: 0; }
 :root[data-theme="dark"] .play-card-bottom,
 :root[data-theme="dark"] .delivery-label,
 :root[data-theme="dark"] .empty-commentary,
-:root[data-theme="dark"] .storage-note,
 :root[data-theme="dark"] .page-footer {
   color: #b7c6dc;
 }
@@ -735,9 +704,6 @@ h1, h2, h3, p { margin-top: 0; }
 :root[data-theme="dark"] .segment,
 :root[data-theme="dark"] .choice-chip,
 :root[data-theme="dark"] .multiplayer-input,
-:root[data-theme="dark"] .review-form input,
-:root[data-theme="dark"] .review-form select,
-:root[data-theme="dark"] .review-form textarea,
 :root[data-theme="dark"] #player-registration-form input,
 :root[data-theme="dark"] #player-registration-form select {
   border-color: #435774;
@@ -762,7 +728,6 @@ h1, h2, h3, p { margin-top: 0; }
 }
 :root[data-theme="dark"] .option-group legend,
 :root[data-theme="dark"] .field-label,
-:root[data-theme="dark"] .review-item p,
 :root[data-theme="dark"] .commentary-entry p,
 :root[data-theme="dark"] .mp-teams li,
 :root[data-theme="dark"] .mp-innings-card p,
@@ -840,15 +805,6 @@ h1, h2, h3, p { margin-top: 0; }
   color: #ffe4a0;
   background: #493a1e;
 }
-:root[data-theme="dark"] .review-outcome.won {
-  color: #a9edc3;
-  background: #1b4936;
-}
-:root[data-theme="dark"] .review-outcome.lost {
-  color: #ffb5bc;
-  background: #532b34;
-}
-:root[data-theme="dark"] .reviews-drawer,
 :root[data-theme="dark"] .setup-footer,
 :root[data-theme="dark"] .play-card-bottom,
 :root[data-theme="dark"] .commentary-heading {

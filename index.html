@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=6" />
+    <link rel="stylesheet" href="./styles.css?v=7" />
   </head>
   <body>
     <div class="app-shell">
@@ -216,38 +216,6 @@
             <p id="team-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
           </section>
 
-          <section class="reviews-section" aria-labelledby="reviews-title">
-            <details class="reviews-drawer">
-              <summary>
-                <span>
-                  <span class="eyebrow">FROM THE PAVILION</span>
-                  <strong id="reviews-title">Player reviews</strong>
-                  <span id="review-count" class="review-count">0 reviews</span>
-                </span>
-                <span class="drawer-toggle" aria-hidden="true">+</span>
-              </summary>
-              <div class="reviews-content">
-                <div id="review-list" class="review-list" aria-live="polite"></div>
-                <form id="review-form" class="review-form">
-                  <h3>Leave a review</h3>
-                  <label class="field-label" for="review-name">Your name</label>
-                  <input id="review-name" name="name" maxlength="40" placeholder="How should we call you?" required />
-                  <label class="field-label" for="review-rating">Your rating</label>
-                  <select id="review-rating" name="rating" required>
-                    <option value="5">★★★★★ — Loved it</option>
-                    <option value="4">★★★★☆ — Really good</option>
-                    <option value="3">★★★☆☆ — It's alright</option>
-                    <option value="2">★★☆☆☆ — Could be better</option>
-                    <option value="1">★☆☆☆☆ — Not for me</option>
-                  </select>
-                  <label class="field-label" for="review-comment">Your review</label>
-                  <textarea id="review-comment" name="comment" rows="3" maxlength="400" placeholder="What did you think of the game?" required></textarea>
-                  <button class="secondary-button" type="submit">Post your review <span aria-hidden="true">↗</span></button>
-                  <p class="storage-note">Reviews are shared with players on this server.</p>
-                </form>
-              </div>
-            </details>
-          </section>
         </section>
 
         <section id="online-screen" class="screen" aria-labelledby="mp-title" hidden>
@@ -567,7 +535,7 @@
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="./app.js?v=6"></script>
-    <script src="./phase2.js?v=8"></script>
+    <script src="./app.js?v=7"></script>
+    <script src="./phase2.js?v=9"></script>
   </body>
 </html>
