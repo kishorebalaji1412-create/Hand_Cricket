@@ -25,8 +25,27 @@ const oversText = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
 const currentInnings = () => state.innings[state.inningsIndex];
 const PLAYER_SESSION_KEY = "hand-cricket-player-session";
 const LEGACY_PLAYER_PROFILE_KEY = "hc_player_profile";
+const LEGACY_SESSION_TOKEN_KEY = "hc_session_token";
 let cachedPlayerSession = null;
 window.playerProfile = null;
+
+function activePlayerDisplayName(profile = window.playerProfile) {
+  const nickname = typeof profile?.nickname === "string" ? profile.nickname.trim() : "";
+  const name = typeof profile?.name === "string" ? profile.name.trim() : "";
+  return nickname || name || "You";
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+window.getActivePlayerDisplayName = activePlayerDisplayName;
 
 function readPlayerSessionCache() {
   try {
@@ -48,55 +67,11 @@ function savePlayerSessionCache(value) {
 }
 
 function renderPlayerProfile(profile) {
-  const stats = profile.stats || {};
-  const matches = Array.isArray(profile.matches) ? profile.matches : [];
-  $("#profile-name-badge").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""}`;
+  $("#profile-name-badge").textContent = activePlayerDisplayName(profile);
   $("#profile-email-badge").textContent = profile.email;
-  const wins = stats.wins || 0;
-  const losses = stats.losses || 0;
-  $("#profile-record-badge").textContent = `${wins}W · ${losses}L`;
-  $("#profile-record-badge").setAttribute("aria-label", `${wins} wins, ${losses} losses`);
   $("#profile-player-info").hidden = false;
   $("#profile-sign-in").hidden = true;
-  $("#profile-pill").hidden = false;
   $("#profile-logout").hidden = false;
-  $("#profile-identity").textContent = `${profile.name}${profile.nickname ? ` · ${profile.nickname}` : ""} · ${profile.email} · ${profile.preferredMode === 10 ? "Extended 0–10" : "Classic 0–6"}`;
-  $("#profile-wins").textContent = String(stats.wins || 0);
-  $("#profile-losses").textContent = String(stats.losses || 0);
-  $("#profile-high-score").textContent = `${stats.highestScore || 0}${stats.highestScoreNotOut ? "*" : ""}`;
-  $("#profile-win-rate").textContent = `${stats.matchesPlayed ? Math.round((stats.wins / stats.matchesPlayed) * 100) : 0}%`;
-  $("#profile-career-totals").textContent = `${stats.matchesPlayed || 0} matches · ${stats.totalRuns || 0} career runs · ${stats.totalWickets || 0} wickets · ${stats.draws || 0} draws`;
-  const history = $("#profile-match-history");
-  history.replaceChildren();
-  if (!matches.length) {
-    const empty = document.createElement("p");
-    empty.className = "profile-history-empty";
-    empty.textContent = "Your completed matches will appear here.";
-    history.append(empty);
-    return;
-  }
-  for (const match of matches) {
-    const item = document.createElement("article");
-    item.className = "profile-match-item";
-    const heading = document.createElement("div");
-    heading.className = "profile-match-heading";
-    const opponent = document.createElement("strong");
-    opponent.textContent = `vs ${match.opponent || "Opponent"}`;
-    const outcome = document.createElement("span");
-    outcome.className = `profile-outcome ${String(match.outcome || "DRAW").toLowerCase()}`;
-    outcome.textContent = match.outcome || "DRAW";
-    heading.append(opponent, outcome);
-    const score = document.createElement("p");
-    score.className = "profile-match-score";
-    score.textContent = match.score || "Score unavailable";
-    const details = document.createElement("p");
-    details.className = "profile-match-meta";
-    const date = new Date(match.playedAt);
-    const dateText = Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
-    details.textContent = `${match.mode || "MATCH"} · ${match.overs || "Overs unavailable"} · ${dateText}`;
-    item.append(heading, score, details);
-    history.append(item);
-  }
 }
 
 window.getStoredPlayerSession = () => {
@@ -104,6 +79,12 @@ window.getStoredPlayerSession = () => {
   if (!cachedPlayerSession?.email || !cachedPlayerSession?.sessionToken) return null;
   return { email: cachedPlayerSession.email, sessionToken: cachedPlayerSession.sessionToken };
 };
+
+function fillRoomNameInputs(profile) {
+  const displayName = activePlayerDisplayName(profile);
+  $("#online-name").value = displayName;
+  $("#team-name").value = displayName;
+}
 
 window.showPlayerRegistration = (message = "") => {
   const dialog = $("#welcome-dialog");
@@ -128,8 +109,7 @@ window.acceptPlayerSession = (profile, sessionToken) => {
   cachedPlayerSession = { email: profile.email, sessionToken, profile };
   savePlayerSessionCache(cachedPlayerSession);
   renderPlayerProfile(profile);
-  $("#online-name").value = profile.name;
-  $("#team-name").value = profile.name;
+  fillRoomNameInputs(profile);
   const mode = $(`input[name="mode"][value="${profile.preferredMode === 10 ? 10 : 6}"]`);
   if (mode) {
     mode.checked = true;
@@ -162,26 +142,24 @@ window.clearPlayerSession = ({ preserveProfile = false } = {}) => {
     if (cachedPlayerSession) localStorage.setItem(PLAYER_SESSION_KEY, JSON.stringify(cachedPlayerSession));
     else localStorage.removeItem(PLAYER_SESSION_KEY);
     localStorage.removeItem(LEGACY_PLAYER_PROFILE_KEY);
+    localStorage.removeItem(LEGACY_SESSION_TOKEN_KEY);
   } catch (error) {
     console.error("Could not clear the cached player session.", error);
   }
   window.playerProfile = null;
   $("#profile-sign-in").hidden = false;
   $("#profile-player-info").hidden = true;
-  $("#profile-pill").hidden = true;
   $("#profile-logout").hidden = true;
 };
 
 window.handlePlayerAuthError = ({ code, message } = {}) => {
   if (code === "SESSION_INVALID") window.clearPlayerSession({ preserveProfile: true });
-  if ($("#profile-dialog").open) $("#profile-dialog").close();
   window.showPlayerRegistration(message || "Sign in to continue.");
   $("#player-register-submit").disabled = false;
 };
 
 window.handlePlayerLogout = () => {
   window.clearPlayerSession();
-  $("#profile-dialog").close();
   window.showPlayerRegistration("You have been signed out. Sign in or switch accounts to continue.");
 };
 
@@ -190,6 +168,7 @@ function initializePlayerProfile() {
   if (savedSession && cachedPlayerSession?.profile) {
     window.playerProfile = cachedPlayerSession.profile;
     renderPlayerProfile(cachedPlayerSession.profile);
+    fillRoomNameInputs(cachedPlayerSession.profile);
   } else {
     window.showPlayerRegistration();
   }
@@ -280,6 +259,7 @@ function renderGestureChoices() {
   const gameChoices = $("#game-choices");
   tossChoices.replaceChildren();
   gameChoices.replaceChildren();
+  gameChoices.hidden = false;
   for (let value = 1; value <= state.maxSign; value += 1) {
     tossChoices.append(makeGestureButton(value, "toss"));
   }
@@ -521,7 +501,8 @@ function updateGameScreen(message, { preserveReveal = false, enableChoices = tru
   $("#innings-label").textContent = chasing ? "SECOND INNINGS · THE CHASE" : "FIRST INNINGS";
   $("#game-title").textContent = isUserBatting ? (chasing ? "Chase it down." : "Your innings.") : (chasing ? "Defend the total." : "Time to bowl.");
   $("#game-subtitle").textContent = isUserBatting ? "Choose your hand sign. Make it count." : "Pick a sign to bowl your delivery.";
-  $("#batting-name").textContent = isUserBatting ? "YOU" : "COMPUTER";
+  const playerName = activePlayerDisplayName();
+  $("#batting-name").textContent = isUserBatting ? playerName : "COMPUTER";
   $("#score-runs").textContent = innings.runs;
   $("#score-wickets").textContent = innings.wickets;
   $("#score-overs").textContent = `${oversText(innings.balls)} overs`;
@@ -534,7 +515,7 @@ function updateGameScreen(message, { preserveReveal = false, enableChoices = tru
     $("#target-display").textContent = target;
     $("#runs-needed").textContent = `${Math.max(0, target - innings.runs)} to win`;
   }
-  $("#you-role").textContent = `YOU · ${isUserBatting ? "BATTER" : "BOWLER"}`;
+  $("#you-role").textContent = `${playerName} · ${isUserBatting ? "BATTER" : "BOWLER"}`;
   $("#computer-role").textContent = `COMPUTER · ${isUserBatting ? "BOWLER" : "BATTER"}`;
   $("#play-turn").innerHTML = `<span class="live-dot"></span> YOUR TURN TO ${isUserBatting ? "BAT" : "BOWL"}`;
   $("#delivery-number").textContent = `BALL ${innings.balls + 1}`;
@@ -546,8 +527,14 @@ function updateGameScreen(message, { preserveReveal = false, enableChoices = tru
     $("#duel-center").textContent = "READY?";
     $("#duel-center").classList.remove("impact-out", "impact-runs");
   }
-  $("#game-choices").querySelectorAll("button").forEach((button) => { button.disabled = !enableChoices; });
+  setGameChoicesEnabled(enableChoices);
   renderCommentary();
+}
+
+function setGameChoicesEnabled(enabled) {
+  const choices = $("#game-choices");
+  choices.hidden = false;
+  choices.querySelectorAll("button").forEach((button) => { button.disabled = !enabled; });
 }
 
 function addCommentary(event) {
@@ -608,12 +595,13 @@ function playDelivery(userSign) {
   state.deliveryLocked = true;
   const innings = currentInnings();
   const userBatting = innings.batter === "you";
+  const playerName = activePlayerDisplayName();
   const aiSign = computerSign(!userBatting);
   const playerHand = $("#you-hand");
   const aiHand = $("#computer-hand");
   const arena = $("#game-arena");
   const center = $("#duel-center");
-  $("#game-choices").querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  setGameChoicesEnabled(false);
   playerHand.classList.remove("idle", "revealed");
   aiHand.classList.remove("idle", "revealed");
   arena.classList.remove("screen-shake", "returning");
@@ -639,7 +627,7 @@ function playDelivery(userSign) {
       arena.classList.add("screen-shake");
       $("#delivery-message").textContent = bothZero
         ? "BOWLED! Both threw 0!"
-        : `${batterSign} meets ${bowlerSign} — ${userBatting ? "you're" : "computer is"} OUT!`;
+        : `${batterSign} meets ${bowlerSign} — ${userBatting ? `${playerName} is` : "computer is"} OUT!`;
     } else {
       innings.runs += runs;
       innings.overRuns += runs;
@@ -648,19 +636,21 @@ function playDelivery(userSign) {
         : runs === 6 ? "+6 SIX!" : runs === 10 ? "+10!" : `+${runs} RUNS!`;
       center.classList.add("impact-runs");
       $("#delivery-message").textContent = zeroMirror
-        ? `ZERO MIRROR! Stole +${runs} runs from the bowler!`
-        : `${userBatting ? "You" : "Computer"} played ${batterSign}; the bowler showed ${bowlerSign}. ${runs} run${runs === 1 ? "" : "s"}!`;
+        ? `ZERO MIRROR! ${userBatting ? playerName : "Computer"} stole +${runs} runs from the bowler!`
+        : `${userBatting ? playerName : "Computer"} played ${batterSign}; the bowler showed ${bowlerSign}. ${runs} run${runs === 1 ? "" : "s"}!`;
     }
     const ballInOver = (innings.balls - 1) % 6 + 1;
-    const batterName = userBatting ? "You" : "Computer";
-    const bowlerName = userBatting ? "Computer" : "You";
+    const batterName = userBatting ? playerName : "Computer";
+    const bowlerName = userBatting ? "Computer" : playerName;
+    const safeBatterName = escapeHtml(batterName);
+    const safeBowlerName = escapeHtml(bowlerName);
     const description = bothZero
-      ? "<strong>BOWLED! Both threw 0!</strong> The batter is OUT."
+      ? `<strong>BOWLED!</strong> ${safeBatterName} and ${safeBowlerName} both threw 0; ${safeBatterName} is OUT.`
       : isOut
-        ? `<strong>${batterName} is OUT!</strong> Both played ${batterSign}.`
+        ? `<strong>${safeBatterName} is OUT!</strong> ${safeBatterName} and ${safeBowlerName} both played ${batterSign}.`
         : zeroMirror
-          ? `<strong>ZERO MIRROR!</strong> Stole +${runs} runs from the bowler.`
-          : `<strong>${batterName} gets ${runs}!</strong> ${batterSign} against ${bowlerName}'s ${bowlerSign}.`;
+          ? `<strong>ZERO MIRROR!</strong> ${safeBatterName} scored +${runs} from ${safeBowlerName}'s ${bowlerSign}.`
+          : `<strong>${safeBatterName} gets ${runs}!</strong> ${batterSign} against ${safeBowlerName}'s ${bowlerSign}.`;
     addCommentary({ overBall: `${Math.floor((innings.balls - 1) / 6)}.${ballInOver}`, description, out: isOut });
     updateGameScreen($("#delivery-message").textContent, { preserveReveal: true, enableChoices: false });
     playSound(isOut ? "out" : "run");
@@ -693,7 +683,7 @@ function playDelivery(userSign) {
         center.classList.remove("impact-out", "impact-runs");
         center.textContent = "READY?";
         window.setTimeout(() => arena.classList.remove("returning"), 360);
-        $("#game-choices").querySelectorAll("button").forEach((button) => { button.disabled = false; });
+        setGameChoicesEnabled(true);
         state.deliveryLocked = false;
       }, overFinished ? 1500 : 1250);
     }
@@ -734,17 +724,19 @@ function finishMatch() {
   const second = state.innings[1];
   const winner = second.runs > first.runs ? second.batter : first.batter;
   const userWon = winner === "you";
+  const playerName = activePlayerDisplayName();
+  const winnerName = userWon ? playerName : "Computer";
   const oversFinishedWithoutTarget = Number.isFinite(state.oversLimit) &&
     second.balls >= state.oversLimit * 6 && second.runs < state.innings[0].runs + 1;
   const winByRuns = first.runs - second.runs;
   $("#winner-announcement").textContent = oversFinishedWithoutTarget && !userWon
-    ? `OVERS COMPLETED — Computer wins by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
+    ? `OVERS COMPLETED — ${winnerName} wins by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
     : oversFinishedWithoutTarget
-      ? `OVERS COMPLETED — You win by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
-      : userWon ? "You win. What a chase!" : "Computer wins this one.";
+      ? `OVERS COMPLETED — ${winnerName} wins by ${winByRuns} run${winByRuns === 1 ? "" : "s"}!`
+      : userWon ? `${winnerName} wins. What a chase!` : `${winnerName} wins this one.`;
   $("#summary-detail").textContent = second.runs > first.runs
-    ? `${second.batter === "you" ? "You" : "Computer"} chased down ${first.runs + 1} with ${state.wicketLimit - second.wickets} wicket${state.wicketLimit - second.wickets === 1 ? "" : "s"} to spare.`
-    : `${first.batter === "you" ? "Your" : "Computer's"} first-innings total was too much to chase.`;
+    ? `${second.batter === "you" ? playerName : "Computer"} chased down ${first.runs + 1} with ${state.wicketLimit - second.wickets} wicket${state.wicketLimit - second.wickets === 1 ? "" : "s"} to spare.`
+    : `${first.batter === "you" ? `${playerName}'s` : "Computer's"} first-innings total was too much to chase.`;
   $("#summary-title").textContent = userWon ? "A winning innings." : "Back to the nets.";
   $("#summary-format").textContent = `${state.maxSign + 1} SIGNS · ${Number.isFinite(state.oversLimit) ? `${state.oversLimit} OVER${state.oversLimit === 1 ? "" : "S"}` : "UNLIMITED"}`;
   const scorecard = $("#final-scorecard");
@@ -758,7 +750,7 @@ function finishMatch() {
     row.className = "scorecard-row";
     const team = document.createElement("strong");
     team.className = "innings-team";
-    team.textContent = innings.batter === "you" ? "You" : "Computer";
+    team.textContent = innings.batter === "you" ? playerName : "Computer";
     const score = document.createElement("strong");
     score.className = "innings-score";
     score.textContent = `${innings.runs}/${innings.wickets}`;
@@ -924,13 +916,7 @@ function submitPlayerRegistration(event) {
 $("#player-registration-form").addEventListener("submit", submitPlayerRegistration);
 $("#player-register-submit").addEventListener("click", submitPlayerRegistration);
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
-$("#profile-pill").addEventListener("click", () => {
-  if ((window.playerProfile || cachedPlayerSession?.profile) && !$("#profile-dialog").open) $("#profile-dialog").showModal();
-});
 $("#profile-sign-in").addEventListener("click", () => window.showPlayerRegistration?.());
-$("#profile-close").addEventListener("click", () => $("#profile-dialog").close());
-$("#profile-logout").addEventListener("click", () => window.logoutPlayerSession?.());
-$("#profile-dialog-logout").addEventListener("click", () => window.logoutPlayerSession?.());
 $("#innings-break-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#start-match").addEventListener("click", startMatch);
 $("#theme-toggle").addEventListener("click", toggleTheme);

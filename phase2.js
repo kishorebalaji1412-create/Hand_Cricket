@@ -215,6 +215,41 @@ function mpWinnerName(winner, room = activeRoom) {
   return room?.players.find((player) => player.team === winner)?.name || "The winner";
 }
 
+function mpRenderArenaRoles(turn = lastTurn) {
+  const room = activeRoom;
+  if (!room) return;
+  const self = room.players.find((player) => player.id === room.selfId);
+  const teamMode = room.mode === "team";
+  const opponentTeam = self?.team === "A" ? "B" : self?.team === "B" ? "A" : null;
+  const ownRole = turn?.role || null;
+  const opponentRole = ownRole === "batter"
+    ? "bowler"
+    : ownRole === "bowler"
+      ? "batter"
+      : teamMode && opponentTeam === turn?.batterTeam
+        ? "batter"
+        : teamMode && opponentTeam === turn?.bowlerTeam
+          ? "bowler"
+          : null;
+
+  if (teamMode) {
+    mp$("#mp-player-role").textContent = self?.team
+      ? `Team ${self.team}${ownRole ? ` · ${ownRole.toUpperCase()}` : ""}`
+      : "YOUR TEAM";
+    mp$("#mp-opponent-role").textContent = opponentTeam
+      ? `Team ${opponentTeam}${opponentRole ? ` · ${opponentRole.toUpperCase()}` : ""}`
+      : "OPPONENT";
+    return;
+  }
+
+  const opponent = room.players.find((player) => player.id !== self?.id);
+  const opponentName = opponent?.name ||
+    (turn?.role === "batter" ? turn.bowler : turn?.batter) ||
+    "Opponent";
+  mp$("#mp-player-role").textContent = `${self?.name || "You"}${ownRole ? ` · ${ownRole.toUpperCase()}` : ""}`;
+  mp$("#mp-opponent-role").textContent = `${opponentName}${opponentRole ? ` · ${opponentRole.toUpperCase()}` : ""}`;
+}
+
 function readSoloMatchOutbox() {
   try {
     const saved = JSON.parse(localStorage.getItem(SOLO_MATCH_OUTBOX_KEY) || "[]");
@@ -382,6 +417,7 @@ window.logoutPlayerSession = () => {
     mpToast("Signed out on this device, but the server could not be notified.");
   });
 };
+$("#profile-logout").addEventListener("click", window.logoutPlayerSession);
 
 function mpToast(message) {
   if (typeof window.toast === "function") window.toast(message);
@@ -626,10 +662,7 @@ function mpMakeGestureButton(sign, kind) {
       if (tossLocked || tossRevealed) return;
       tossLocked = true;
       mpDisableChoices("#mp-toss-choices");
-      mpSocket.emit("toss:lock", {
-        sign,
-        call: document.querySelector('input[name="multiplayer-call"]:checked')?.value || "odd",
-      });
+      mpSocket.emit("toss:lock", { sign });
     } else {
       if (moveLocked || !lastTurn?.canPlay) return;
       moveLocked = true;
@@ -653,13 +686,6 @@ function mpRenderChoices(maxSign) {
   for (let sign = 0; sign <= maxSign; sign += 1) moveChoices.append(mpMakeGestureButton(sign, "move"));
 }
 
-function mpSetTossCall(call) {
-  for (const input of document.querySelectorAll('input[name="multiplayer-call"]')) {
-    input.checked = input.value === call;
-    input.closest(".segment").classList.toggle("selected", input.checked);
-  }
-}
-
 function mpRenderTossCalls(calls = []) {
   const container = mp$("#mp-toss-calls");
   container.replaceChildren();
@@ -675,12 +701,7 @@ function mpRenderTossCalls(calls = []) {
     badge.className = "mp-toss-call-badge";
     const own = call.id === activeRoom?.selfId;
     badge.classList.toggle("is-own", own);
-    badge.textContent = `${own ? "You" : call.name}${call.team ? ` · Team ${call.team}` : ""} called ${call.call.toUpperCase()}`;
-    if (call.automatic) {
-      const auto = document.createElement("small");
-      auto.textContent = "auto";
-      badge.append(auto);
-    }
+    badge.textContent = `${own ? "You" : call.name}${call.team ? ` · Team ${call.team}` : ""} assigned ${call.call.toUpperCase()}`;
     container.append(badge);
   }
 }
@@ -781,9 +802,7 @@ function mpHandleState(room) {
     tossRevealed = false;
     tossWinnerCanChoose = false;
     tossChoiceSent = false;
-    mpSetTossCall("odd");
     mp$("#mp-toss-choices").hidden = false;
-    mp$("#mp-toss-controls").querySelector(".toss-segmented").hidden = false;
     mp$("#mp-toss-actions").replaceChildren();
   }
   mpRenderLobby(room);
@@ -802,23 +821,23 @@ function mpHandleState(room) {
   if (room.phase === "toss") {
     const canCall = room.toss?.participants?.includes(room.selfId);
     mp$("#mp-toss-call-status").hidden = !(room.toss?.calls?.length || room.toss?.revealed);
-    mp$("#mp-toss-controls").hidden = !canCall || tossRevealed;
+    mp$("#mp-toss-controls").hidden = !canCall || (tossRevealed && !tossWinnerCanChoose);
     mp$("#mp-move-controls").hidden = true;
     if (!tossRevealed && canCall) {
-      const ownCall = room.toss?.calls?.find((call) => call.id === room.selfId);
-      if (ownCall) mpSetTossCall(ownCall.call);
       mpDisableChoices("#mp-toss-choices", tossLocked);
+      const otherTossPlayer = room.mode === "team" ? "other captain" : "other player";
       mp$("#mp-message").textContent = tossLocked
-        ? "Your toss is locked. Waiting for the other captain…"
-        : "Call odd or even, then choose your toss sign.";
+        ? `Your toss hand is locked. Waiting for the ${otherTossPlayer}…`
+        : "Choose your toss hand. Your Odd or Even call is assigned automatically.";
     } else if (!tossRevealed) {
-      mp$("#mp-message").textContent = "Your team captain is making the toss call.";
+      mp$("#mp-message").textContent = "Your team captain is choosing a toss hand.";
     }
     if (room.toss?.revealed && room.toss.result && !tossRevealed) mpShowTossResult(room.toss.result);
-  } else if (room.phase === "match" || room.phase === "finished" || room.phase === "innings-break") {
+  } else if (room.phase === "playing" || room.phase === "finished" || room.phase === "innings-break") {
     mp$("#mp-toss-call-status").hidden = true;
     mp$("#mp-toss-controls").hidden = true;
     if (!lastTurn?.canPlay || moveLocked) mp$("#mp-move-controls").hidden = true;
+    if (room.phase === "playing") mp$("#mp-role").textContent = "MATCH IN PROGRESS";
     if (room.phase === "innings-break") {
       mp$("#mp-move-controls").hidden = true;
       mp$("#mp-role").textContent = "INNINGS BREAK";
@@ -849,7 +868,7 @@ function mpRenderRematch(room) {
     const hostControls = mp$("#mp-rematch-host-controls");
     hostControls.hidden = !room.host;
     mp$("#mp-rematch-dialog-message").textContent = room.host
-      ? "Choose the overs for the next match, then start a fresh Odd/Even toss."
+      ? "Choose the overs for the next match, then start a fresh toss with automatic ODD/EVEN calls."
       : "Both sides are ready. The room host is choosing overs for the next match.";
     if (!dialog.open) {
       mp$("#mp-rematch-overs").value = String(room.oversLimit);
@@ -861,7 +880,7 @@ function mpRenderRematch(room) {
   }
 }
 
-function mpAnimateReveal(playerSign, opponentSign, centerText, message, isOut = false) {
+function mpAnimateReveal(playerSign, opponentSign, centerText, message, isOut = false, preserveMessage = false) {
   const arena = mp$("#mp-arena");
   const center = mp$("#mp-center");
   const playerHand = mp$("#mp-player-hand");
@@ -879,7 +898,7 @@ function mpAnimateReveal(playerSign, opponentSign, centerText, message, isOut = 
     center.textContent = centerText;
     center.classList.add(isOut ? "impact-out" : "impact-runs");
     if (isOut) arena.classList.add("screen-shake");
-    mp$("#mp-message").textContent = message;
+    if (!preserveMessage) mp$("#mp-message").textContent = message;
   }, 620);
 }
 
@@ -893,21 +912,26 @@ function mpShowTossResult(result) {
   const other = result.players.find((player) => player.team !== me?.team);
   const ownSign = me?.sign ?? 1;
   const otherSign = other?.sign ?? 1;
+  const meLabel = activeRoom?.mode === "team" ? `Team ${me?.team || "A"}` : me?.name || "You";
+  const otherLabel = activeRoom?.mode === "team" ? `Team ${other?.team || "B"}` : other?.name || "opponent";
   mpSetHands(0, 0, true);
+  mpRenderArenaRoles(null);
   const call = result.sum % 2 ? "odd" : "even";
   mpAnimateReveal(ownSign, otherSign, `${result.sum} · ${call.toUpperCase()}`,
-    `${me?.name || "You"} called ${me?.call || "odd"} and played ${ownSign}; ${other?.name || "opponent"} played ${otherSign}. ${result.calledParity || ""}`.trim());
+    `${meLabel} was assigned ${me?.call || "odd"} and played ${ownSign}; ${otherLabel} was assigned ${other?.call || "even"} and played ${otherSign}. ${result.calledParity || ""}`.trim(),
+    false,
+    true);
   if (tossWinnerCanChoose) {
     const actions = mp$("#mp-toss-actions");
     actions.replaceChildren();
     const bat = document.createElement("button");
     bat.className = "primary-button";
     bat.type = "button";
-    bat.textContent = "Bat first";
+    bat.textContent = "Bat";
     const bowl = document.createElement("button");
     bowl.className = "outline-button";
     bowl.type = "button";
-    bowl.textContent = "Bowl first";
+    bowl.textContent = "Bowl";
     for (const [button, choice] of [[bat, "bat"], [bowl, "bowl"]]) {
       button.addEventListener("click", () => {
         if (tossChoiceSent) return;
@@ -921,11 +945,11 @@ function mpShowTossResult(result) {
     }
     actions.append(bat, bowl);
     mp$("#mp-toss-controls").hidden = false;
-    mp$("#mp-toss-controls").querySelector("p").textContent = "You won the toss. Choose whether to bat or bowl first.";
+    mp$("#mp-toss-controls").querySelector("p").textContent = "You won the toss! Choose Bat or Bowl";
     mp$("#mp-toss-choices").hidden = true;
-    mp$("#mp-toss-controls").querySelector(".toss-segmented").hidden = true;
+    mp$("#mp-message").textContent = "You won the toss! Choose Bat or Bowl";
   } else {
-    mp$("#mp-message").textContent = `${result.winnerName} won the toss and will choose to bat or bowl first.`;
+    mp$("#mp-message").textContent = `Waiting for ${result.winnerName} to choose Bat or Bowl...`;
   }
 }
 
@@ -1023,7 +1047,11 @@ mpSocket.on("auth:success", ({ profile, sessionToken }) => {
     inviteJoinRequested = true;
     const code = roomFromInvite.toUpperCase();
     mp$("#online-room-code").value = code;
-    mpSocket.emit("room:join", { code, name: profile.name, origin: window.location.origin });
+    mpSocket.emit("room:join", {
+      code,
+      name: window.getActivePlayerDisplayName?.(profile) || profile.name,
+      origin: window.location.origin,
+    });
   }
 });
 mpSocket.on("auth:error", (error) => {
@@ -1068,20 +1096,21 @@ mpSocket.on("room:joined", ({ code, invite }) => {
 mpSocket.on("room:state", mpHandleState);
 mpSocket.on("lobby:message", (message) => { mp$("#mp-lobby-message").textContent = message; });
 mpSocket.on("match:started", () => {
-  mp$("#mp-message").textContent = "The match is ready. Make your move when it is your turn.";
+  if (activeRoom?.phase === "playing") {
+    mp$("#mp-message").textContent = "The match is ready. Make your move when it is your turn.";
+  }
 });
 mpSocket.on("toss:locked", () => {
   tossLocked = true;
   mpDisableChoices("#mp-toss-choices");
-  mp$("#mp-message").textContent = "Toss locked. Your hand is hidden until both players lock in.";
+  const otherTossPlayer = activeRoom?.mode === "team" ? "captain" : "player";
+  mp$("#mp-message").textContent = `Toss hand locked. Waiting for the other ${otherTossPlayer}.`;
 });
 mpSocket.on("toss:progress", ({ lockedCount }) => {
-  if (lockedCount === 1 && !tossLocked) mp$("#mp-message").textContent = "Your opponent has locked their toss. Make your call.";
-});
-mpSocket.on("toss:calls", (calls) => {
-  mpRenderTossCalls(calls);
-  const ownCall = calls.find((call) => call.id === activeRoom?.selfId);
-  if (ownCall) mpSetTossCall(ownCall.call);
+  if (lockedCount === 1 && !tossLocked) {
+    const otherTossPlayer = activeRoom?.mode === "team" ? "captain" : "player";
+    mp$("#mp-message").textContent = `The other ${otherTossPlayer} has locked their toss hand. Choose yours.`;
+  }
 });
 mpSocket.on("toss:result", mpShowTossResult);
 mpSocket.on("turn:start", (turn) => {
@@ -1090,12 +1119,12 @@ mpSocket.on("turn:start", (turn) => {
   moveRole = turn.role;
   mp$("#mp-toss-controls").hidden = true;
   mp$("#mp-move-controls").hidden = !turn.canPlay;
+  if (turn.canPlay && activeRoom) mpRenderChoices(activeRoom.maxSign);
   mp$("#mp-move-prompt").textContent = turn.canPlay
     ? `Your turn to ${turn.role}. Your sign stays secret until both players lock in.`
     : `Waiting for ${turn.batter} to bat and ${turn.bowler} to bowl.`;
   mp$("#mp-role").textContent = turn.canPlay ? `YOUR TURN TO ${turn.role.toUpperCase()}` : "WAITING FOR THE ACTIVE PLAYERS";
-  mp$("#mp-player-role").textContent = turn.canPlay ? `YOU · ${turn.role.toUpperCase()}` : "YOUR TEAM";
-  mp$("#mp-opponent-role").textContent = turn.role === "batter" ? "BOWLER" : "BATTER";
+  mpRenderArenaRoles(turn);
   mp$("#mp-message").textContent = turn.canPlay ? "Choose your sign before the 12-second timer ends." : "Your move is not needed this ball.";
   mpDisableChoices("#mp-move-choices", !turn.canPlay);
   turnEndsAt = Date.now() + turn.seconds * 1000;
@@ -1135,8 +1164,7 @@ mpSocket.on("ball:result", (result) => {
     ? ` A random ${result.randomFallbacks.join(" and ")} sign was used after the 12-second timeout.`
     : "";
   mpAnimateReveal(ownSign, otherSign, centerText, `${message}${fallbackMessage}`, result.out);
-  mp$("#mp-player-role").textContent = result.batterName === activeRoom?.players.find((player) => player.id === activeRoom.selfId)?.name
-    ? "YOU · BATTER" : result.bowlerName === activeRoom?.players.find((player) => player.id === activeRoom.selfId)?.name ? "YOU · BOWLER" : "YOUR TEAM";
+  mpRenderArenaRoles(lastTurn);
 });
 mpSocket.on("over:complete", (details) => {
   window.setTimeout(() => mpShowOverComplete(details), 620);
@@ -1164,14 +1192,6 @@ mpSocket.on("disconnect", () => {
 });
 
 mp$("#fill-team-bots").addEventListener("click", () => mpSocket.emit("room:fill-bots"));
-document.querySelectorAll('input[name="multiplayer-call"]').forEach((input) => {
-  input.addEventListener("change", () => {
-    input.closest(".segment").parentElement.querySelectorAll(".segment").forEach((segment) => {
-      segment.classList.toggle("selected", segment.querySelector("input").checked);
-    });
-    if (activeRoom?.phase === "toss") mpSocket.emit("toss:call", input.value);
-  });
-});
 mp$("#mp-rematch").addEventListener("click", () => {
   if (!mp$("#mp-rematch").disabled) mpSocket.emit("room:rematch");
 });

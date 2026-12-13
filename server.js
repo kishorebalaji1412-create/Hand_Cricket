@@ -310,6 +310,12 @@ function teamPlayers(room, team) {
   return [...room.players.values()].filter((player) => player.team === team).sort((a, b) => a.order - b.order);
 }
 
+function activePlayerDisplayName(profile) {
+  const nickname = typeof profile?.nickname === "string" ? profile.nickname.trim() : "";
+  const name = typeof profile?.name === "string" ? profile.name.trim() : "";
+  return nickname || name;
+}
+
 function tossParticipants(room) {
   return ["A", "B"].map((team) => teamPlayers(room, team)[0]).filter(Boolean);
 }
@@ -324,28 +330,25 @@ function tossCalls(room) {
       name: player.name,
       team: player.team,
       call,
-      automatic: !room.toss.explicitCalls.has(id),
     } : null;
   }).filter(Boolean);
 }
 
 function makeToss(room) {
   const participants = tossParticipants(room);
+  const oddCallIndex = Math.floor(Math.random() * participants.length);
   const toss = {
     participantIds: participants.map((player) => player.id),
     locks: new Map(),
     calls: new Map(),
-    explicitCalls: new Set(),
     revealed: false,
     result: null,
   };
-  for (const player of participants) {
-    if (!player.bot) continue;
-    const call = Math.random() < 0.5 ? "odd" : "even";
+  participants.forEach((player, index) => {
+    const call = index === oddCallIndex ? "odd" : "even";
     toss.calls.set(player.id, call);
-    toss.explicitCalls.add(player.id);
-    toss.locks.set(player.id, { sign: Math.floor(Math.random() * room.maxSign) + 1, call });
-  }
+    if (player.bot) toss.locks.set(player.id, { sign: Math.floor(Math.random() * room.maxSign) + 1, call });
+  });
   return toss;
 }
 
@@ -785,7 +788,7 @@ function currentActors(room) {
 }
 
 function startTurn(room) {
-  if (room.phase !== "match") return;
+  if (room.phase !== "playing") return;
   const { batter, bowler } = currentActors(room);
   if (!batter || !bowler) return void finishInnings(room, "all-out");
 
@@ -803,6 +806,8 @@ function startTurn(room) {
       canPlay: role !== null,
       batter: batter.name,
       bowler: bowler.name,
+      batterTeam: batter.team,
+      bowlerTeam: bowler.team,
       seconds: 12,
     });
   }
@@ -819,32 +824,16 @@ function startTurn(room) {
   if (turn.locks.size === 2) resolveTurn(room);
 }
 
-function tossCall(room, socket, call) {
-  if (
-    !room || room.phase !== "toss" || !room.toss ||
-    !room.toss.participantIds.includes(socket.id) ||
-    room.toss.locks.has(socket.id) || !["odd", "even"].includes(call)
-  ) return;
-  room.toss.calls.set(socket.id, call);
-  room.toss.explicitCalls.add(socket.id);
-  const otherId = room.toss.participantIds.find((id) => id !== socket.id);
-  if (otherId && !room.toss.calls.has(otherId)) {
-    room.toss.calls.set(otherId, call === "odd" ? "even" : "odd");
-  }
-  const calls = tossCalls(room);
-  io.to(room.code).emit("toss:calls", calls);
-  sendRoomState(room);
-}
-
 function tossLock(room, socket, data) {
   if (!room || room.phase !== "toss" || !room.toss || !room.toss.participantIds.includes(socket.id)) return;
   const max = room.maxSign;
-  if (!Number.isInteger(data?.sign) || data.sign < 1 || data.sign > max || !["odd", "even"].includes(data.call)) {
-    return sendError(socket, "Choose a valid toss sign and odd/even call.");
+  if (!Number.isInteger(data?.sign) || data.sign < 1 || data.sign > max) {
+    return sendError(socket, "Choose a valid toss sign.");
   }
   if (room.toss.locks.has(socket.id)) return;
-  if (room.toss.calls.get(socket.id) !== data.call) tossCall(room, socket, data.call);
-  room.toss.locks.set(socket.id, { sign: data.sign, call: room.toss.calls.get(socket.id) });
+  const call = room.toss.calls.get(socket.id);
+  if (!call) return sendError(socket, "Your toss call is unavailable. Restart the toss and try again.");
+  room.toss.locks.set(socket.id, { sign: data.sign, call });
   socket.emit("toss:locked");
   io.to(room.code).emit("toss:progress", { lockedCount: room.toss.locks.size });
   if (!room.toss.participantIds.every((id) => room.toss.locks.has(id))) return;
@@ -894,7 +883,7 @@ function chooseInnings(room, playerId, choice) {
   const winner = room.players.get(playerId);
   if (!winner) return;
   const firstTeam = choice === "bat" ? winner.team : (winner.team === "A" ? "B" : "A");
-  room.phase = "match";
+  room.phase = "playing";
   room.inningsIndex = 0;
   room.innings = [makeInnings(firstTeam, firstTeam === "A" ? "B" : "A", room)];
   room.toss.choice = choice;
@@ -941,7 +930,7 @@ function startRematchToss(room, socket, overs) {
 }
 
 function lockMove(room, socket, sign) {
-  if (room.phase !== "match" || !room.turn || !Number.isInteger(sign) || sign < 0 || sign > room.maxSign) return;
+  if (room.phase !== "playing" || !room.turn || !Number.isInteger(sign) || sign < 0 || sign > room.maxSign) return;
   const role = socket.id === room.turn.batter?.id ? "batter" : socket.id === room.turn.bowler?.id ? "bowler" : null;
   if (!role || room.turn.locks.has(role)) return;
   room.turn.locks.set(role, sign);
@@ -989,13 +978,15 @@ function resolveTurn(room) {
   const inningsDone = oversDone || wicketsDone || chaseDone;
   const overFinished = innings.balls % 6 === 0;
   let overNotification = null;
+  const batterDisplay = room.mode === "team" ? `Team ${turn.batter.team}` : turn.batter.name;
+  const bowlerDisplay = room.mode === "team" ? `Team ${turn.bowler.team}` : turn.bowler.name;
   const ballDescription = bothZero
-    ? `${turn.batter.name} and ${turn.bowler.name} both threw 0; the batter is OUT.`
+    ? `${batterDisplay} and ${bowlerDisplay} both threw 0; ${batterDisplay} is OUT.`
     : out
-      ? `${turn.batter.name} is OUT; both played ${batterSign}.`
+      ? `${batterDisplay} is OUT; ${batterDisplay} and ${bowlerDisplay} both played ${batterSign}.`
       : zeroMirror
-        ? `ZERO MIRROR! ${turn.batter.name} scored ${runs} from the bowler's ${bowlerSign}.`
-        : `${turn.batter.name} scored ${runs} run${runs === 1 ? "" : "s"} with ${batterSign}.`;
+        ? `ZERO MIRROR! ${batterDisplay} scored ${runs} from ${bowlerDisplay}'s ${bowlerSign}.`
+        : `${batterDisplay} scored ${runs} run${runs === 1 ? "" : "s"} with ${batterSign} against ${bowlerDisplay}'s ${bowlerSign}.`;
   room.commentary ||= [];
   room.commentary.push({
     type: "ball",
@@ -1041,7 +1032,7 @@ function resolveTurn(room) {
   sendRoomState(room);
 
   setTimeout(() => {
-    if (room.phase !== "match") return;
+    if (room.phase !== "playing") return;
     if (inningsDone) void finishInnings(room, chaseDone ? "target" : wicketsDone ? "all-out" : "overs");
     else startTurn(room);
   }, 1700);
@@ -1069,7 +1060,7 @@ async function finishInnings(room, reason = "all-out") {
       if (room.phase !== "innings-break") return;
       room.inningsIndex = 1;
       room.innings.push(makeInnings(innings.bowlingTeam, innings.battingTeam, room));
-      room.phase = "match";
+      room.phase = "playing";
       room.inningsBreak = null;
       sendRoomState(room);
       io.to(room.code).emit("innings:changed", { target: room.target });
@@ -1109,7 +1100,7 @@ function addBot(room, team) {
 function replaceTeamPlayerWithBot(room, socketId) {
   const player = room.players.get(socketId);
   if (!player) return;
-  if (room.phase === "match") {
+  if (room.phase === "playing") {
     const botId = `bot-${room.code}-${player.team}-${player.order}`;
     room.players.delete(socketId);
     player.id = botId;
@@ -1160,8 +1151,7 @@ function makeRoom(socket, data) {
     return sendError(socket, "Enter a name between 1 and 24 characters.");
   }
   const code = makeCode();
-  const { name: playerName, nickname } = socket.data.playerProfile;
-  const name = requestedName || (nickname ? `${playerName} ${nickname}` : playerName);
+  const name = requestedName || activePlayerDisplayName(socket.data.playerProfile);
   const room = {
     code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
     matchId: null,
@@ -1208,8 +1198,7 @@ function joinRoom(socket, data) {
   if (data.name !== undefined && (!requestedName || requestedName.length > 24)) {
     return sendError(socket, "Enter a name between 1 and 24 characters.");
   }
-  const { name: playerName, nickname } = socket.data.playerProfile;
-  const name = requestedName || (nickname ? `${playerName} ${nickname}` : playerName);
+  const name = requestedName || activePlayerDisplayName(socket.data.playerProfile);
   let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : requestedTeam === "B" ? "B" : "A";
   if (room.mode === "team" && teamPlayers(room, team).length >= room.teamSize) return sendError(socket, `Team ${team} is full. Choose the other team.`);
   const player = {
@@ -1301,9 +1290,6 @@ io.on("connection", (socket) => {
   socket.on("room:rematch-setup", (overs) => {
     if (requirePlayerSession(socket)) startRematchToss(rooms.get(socket.data.roomCode), socket, Number(overs));
   });
-  socket.on("toss:call", (call) => {
-    if (requirePlayerSession(socket)) tossCall(rooms.get(socket.data.roomCode), socket, call);
-  });
   socket.on("toss:lock", (data) => {
     if (requirePlayerSession(socket)) tossLock(rooms.get(socket.data.roomCode), socket, data);
   });
@@ -1316,7 +1302,7 @@ io.on("connection", (socket) => {
   socket.on("room:leave", () => {
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
-    if (room.mode === "team" && room.phase === "match") replaceTeamPlayerWithBot(room, socket.id);
+    if (room.mode === "team" && room.phase === "playing") replaceTeamPlayerWithBot(room, socket.id);
     else {
       room.players.delete(socket.id);
       if (room.mode === "online" && room.phase !== "lobby") {
@@ -1354,7 +1340,7 @@ io.on("connection", (socket) => {
     if (!room) return;
     const player = room.players.get(socket.id);
     if (!player) return;
-    if (room.mode === "team" && room.phase === "match") replaceTeamPlayerWithBot(room, socket.id);
+    if (room.mode === "team" && room.phase === "playing") replaceTeamPlayerWithBot(room, socket.id);
     else {
       room.players.delete(socket.id);
       if (room.mode === "online" && room.phase !== "lobby") {

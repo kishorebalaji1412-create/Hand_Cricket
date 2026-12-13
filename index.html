@@ -30,11 +30,7 @@
           <div id="profile-player-info" class="profile-player-info" hidden>
             <strong id="profile-name-badge" class="profile-name-badge"></strong>
             <span id="profile-email-badge" class="profile-email-badge"></span>
-            <span id="profile-record-badge" class="profile-record-badge" aria-live="polite"></span>
           </div>
-          <button id="profile-pill" class="profile-pill" type="button" aria-haspopup="dialog" aria-controls="profile-dialog" hidden>
-            My Profile &amp; Stats
-          </button>
           <button id="profile-logout" class="profile-logout" type="button" hidden>Logout / Switch Account</button>
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">☀️ Day</button>
         </div>
@@ -255,7 +251,7 @@
             <div id="mp-scorecard" class="mp-scorecard" aria-live="polite"></div>
             <div class="play-card mp-play-card">
               <div class="play-status">
-                <span id="mp-role" class="turn-indicator">Waiting for match…</span>
+                <span id="mp-role" class="turn-indicator">Waiting for toss…</span>
                 <span id="mp-countdown" class="delivery-label" aria-live="polite"></span>
               </div>
               <div id="mp-arena" class="battle-arena match-arena" role="group" aria-label="Multiplayer battlefield">
@@ -272,16 +268,12 @@
                 </div>
               </div>
               <div id="mp-toss-controls" class="mp-controls" hidden>
-                <p>Call odd or even, then lock your toss sign. Hands stay hidden until both players lock in.</p>
-                <div class="segmented-control toss-segmented">
-                  <label class="segment selected"><input type="radio" name="multiplayer-call" value="odd" checked /><span>Odd</span></label>
-                  <label class="segment"><input type="radio" name="multiplayer-call" value="even" /><span>Even</span></label>
-                </div>
+                <p>Choose your toss hand. Your Odd or Even call is assigned automatically.</p>
                 <div id="mp-toss-choices" class="gesture-grid game-gesture-grid control-dock"></div>
                 <div id="mp-toss-actions" class="action-row"></div>
               </div>
               <div id="mp-toss-call-status" class="mp-toss-call-status" aria-live="polite" hidden>
-                <span class="toss-label">LIVE TOSS CALLS</span>
+                <span class="toss-label">ASSIGNED TOSS CALLS</span>
                 <div id="mp-toss-calls" class="mp-toss-calls"><span class="mp-help">No calls yet.</span></div>
               </div>
               <div id="mp-move-controls" class="mp-controls" hidden>
@@ -464,8 +456,8 @@
     <dialog id="welcome-dialog" class="account-dialog welcome-dialog" aria-labelledby="welcome-title">
       <div class="account-dialog-content">
         <p class="eyebrow">WELCOME TO THE CREASE</p>
-        <h2 id="welcome-title">Player Registration / Sign In</h2>
-        <p class="account-dialog-intro">Create your player profile or sign back in to restore your career stats.</p>
+        <h2 id="welcome-title">Sign In / Register</h2>
+        <p class="account-dialog-intro">Create your player profile or sign back in to continue playing.</p>
         <form id="player-registration-form">
           <label class="field-label" for="player-email">Email address</label>
           <input id="player-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required />
@@ -481,32 +473,6 @@
           <p id="welcome-status" class="account-status" aria-live="polite"></p>
           <button id="player-register-submit" class="primary-button" type="submit">Continue to the match</button>
         </form>
-      </div>
-    </dialog>
-    <dialog id="profile-dialog" class="account-dialog profile-dialog" aria-labelledby="profile-title">
-      <div class="account-dialog-content">
-        <div class="profile-dialog-heading">
-          <div>
-            <p class="eyebrow">YOUR CAREER</p>
-            <h2 id="profile-title">My Profile &amp; Stats</h2>
-          </div>
-          <button id="profile-close" class="outline-button" type="button">Close</button>
-          <button id="profile-dialog-logout" class="outline-button" type="button">Logout / Switch Account</button>
-        </div>
-        <p id="profile-identity" class="profile-identity"></p>
-        <div class="profile-stat-grid">
-          <article><span>WINS</span><strong id="profile-wins">0</strong></article>
-          <article><span>LOSSES</span><strong id="profile-losses">0</strong></article>
-          <article><span>HIGH SCORE</span><strong id="profile-high-score">0</strong></article>
-          <article><span>WIN RATE</span><strong id="profile-win-rate">0%</strong></article>
-        </div>
-        <p id="profile-career-totals" class="profile-career-totals"></p>
-        <section class="profile-history-section" aria-labelledby="profile-history-title">
-          <div class="profile-history-heading">
-            <div><p class="eyebrow">YOUR SCOREBOOK</p><h3 id="profile-history-title">Head-to-Head &amp; Recent Matches</h3></div>
-          </div>
-          <div id="profile-match-history" class="profile-match-history" aria-live="polite"></div>
-        </section>
       </div>
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

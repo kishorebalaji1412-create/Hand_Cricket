@@ -60,16 +60,14 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 .live-dot, .caption-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--gold); box-shadow: 0 0 11px rgba(242,182,52,.45); }
 .topbar-note .live-dot { margin: 0 8px 0 0; }
 .profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.profile-player-info { max-width: 310px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name record" "email email"; align-items: center; gap: 2px 8px; }
-.profile-name-badge { grid-area: name; color: white; font: 700 10px var(--font-display); overflow-wrap: anywhere; }
-.profile-email-badge { grid-area: email; color: #dbe8ff; font-size: 9px; overflow-wrap: anywhere; }
-.profile-record-badge { grid-area: record; padding: 4px 7px; border-radius: 999px; color: var(--blue-deep); background: var(--gold); font: 700 9px var(--font-display); white-space: nowrap; }
-.profile-sign-in, .profile-pill { min-height: 36px; padding: 8px 11px; border: 1px solid #f7ce67; border-radius: 5px; color: var(--blue-deep); background: var(--gold); font-size: 11px; font-weight: 700; cursor: pointer; }
-.profile-pill { display: inline-flex; align-items: center; justify-content: center; border-color: rgba(255,255,255,.7); background: white; }
+.profile-player-info { max-width: 310px; display: grid; gap: 2px; }
+.profile-name-badge { color: white; font: 700 10px var(--font-display); overflow-wrap: anywhere; }
+.profile-email-badge { color: #dbe8ff; font-size: 9px; overflow-wrap: anywhere; }
+.profile-sign-in { min-height: 36px; padding: 8px 11px; border: 1px solid #f7ce67; border-radius: 5px; color: var(--blue-deep); background: var(--gold); font-size: 11px; font-weight: 700; cursor: pointer; }
 .profile-logout { min-height: 34px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.68); border-radius: 4px; color: white; background: rgba(255,255,255,.08); font-size: 10px; font-weight: 600; cursor: pointer; }
 .theme-toggle { min-height: 34px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.55); border-radius: 4px; color: white; background: rgba(255,255,255,.1); font: 600 10px var(--font-display); cursor: pointer; white-space: nowrap; }
 .theme-toggle:hover { border-color: var(--gold); color: #ffd267; background: rgba(255,255,255,.16); }
-.profile-sign-in[hidden], .profile-player-info[hidden], .profile-pill[hidden], .profile-logout[hidden] { display: none !important; }
+.profile-sign-in[hidden], .profile-player-info[hidden], .profile-logout[hidden] { display: none !important; }
 .account-dialog { width: min(520px, calc(100% - 28px)); max-height: min(90vh, 760px); padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13,39,84,.3); }
 .account-dialog::backdrop { background: rgba(8,24,55,.62); }
 .account-dialog-content { padding: 28px; }
@@ -82,7 +80,6 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 #player-registration-form .field-label span { color: var(--muted); font-weight: 400; }
 .account-status { min-height: 18px; margin: 3px 0 0; color: var(--blue); font-size: 11px; }
 #player-register-submit { width: 100%; }
-.profile-dialog { width: min(720px, calc(100% - 28px)); }
 .innings-break-dialog { width: min(520px, calc(100% - 28px)); padding: 0; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: white; box-shadow: 0 24px 70px rgba(13,39,84,.3); }
 .innings-break-dialog::backdrop { background: rgba(8,24,55,.62); }
 .innings-break-content { display: grid; gap: 12px; padding: 28px; text-align: center; }
@@ -91,27 +88,6 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
 .innings-break-content p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .innings-break-content .innings-break-reason { color: var(--blue) !important; font: 700 16px var(--font-display); }
 .innings-break-content .primary-button { margin-top: 5px; }
-.profile-dialog-heading, .profile-match-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.profile-dialog-heading .outline-button { min-height: 34px; }
-.profile-identity { margin: 9px 0 18px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.profile-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
-.profile-stat-grid article { display: grid; gap: 6px; min-height: 82px; align-content: center; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(145deg, #fff, #f1f6ff); }
-.profile-stat-grid article span { color: #71819a; font: 700 8px var(--font-display); letter-spacing: .1em; }
-.profile-stat-grid article strong { color: var(--blue); font: 700 22px var(--font-display); }
-.profile-career-totals { margin: 12px 0 22px; color: #526581; font-size: 11px; }
-.profile-history-heading { margin-bottom: 11px; }
-.profile-history-heading .eyebrow { margin-bottom: 4px; }
-.profile-history-heading h3 { margin: 0; color: var(--ink); font: 600 16px var(--font-display); }
-.profile-match-history { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; }
-.profile-match-item { padding: 12px 13px; border: 1px solid var(--line); border-radius: 5px; background: #fbfcff; }
-.profile-match-heading strong { min-width: 0; color: var(--ink); font: 600 12px var(--font-display); overflow-wrap: anywhere; }
-.profile-outcome { flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; font: 700 8px var(--font-display); letter-spacing: .06em; }
-.profile-outcome.won { color: #17613d; background: #ddf5e8; }
-.profile-outcome.lost { color: #a72c38; background: #fde7e9; }
-.profile-outcome.draw { color: #536782; background: #e9eef6; }
-.profile-match-score { margin: 7px 0 3px; color: var(--blue); font: 700 12px var(--font-display); }
-.profile-match-meta, .profile-history-empty { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
-
 .hero {
   position: relative;
   display: grid;
@@ -563,11 +539,8 @@ h1, h2, h3, p { margin-top: 0; }
   .topbar { margin-top: 10px; padding: 10px; }
   .profile-actions { flex-wrap: wrap; justify-content: flex-start; }
   .profile-player-info { flex: 1 1 100%; max-width: none; }
-  .profile-pill { flex: 1 1 auto; }
   .theme-toggle { flex: 0 0 auto; }
   .account-dialog-content { padding: 22px 18px; }
-  .profile-dialog-heading #profile-dialog-logout { flex-basis: 100%; }
-  .profile-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { grid-template-columns: 1fr; min-height: auto; padding: 40px 5px 15px; }
   .hero h1 { font-size: 58px; }
   .hero-art { position: absolute; top: 7px; right: -35px; width: 190px; height: 250px; transform: scale(.66); opacity: .62; }
@@ -664,14 +637,9 @@ h1, h2, h3, p { margin-top: 0; }
 }
 :root[data-theme="dark"] .review-item,
 :root[data-theme="dark"] .mp-innings-card,
-:root[data-theme="dark"] .profile-match-item,
 :root[data-theme="dark"] .mp-teams section {
   border-color: var(--line);
   background: #1c2b43;
-}
-:root[data-theme="dark"] .profile-stat-grid article {
-  border-color: var(--line);
-  background: linear-gradient(145deg, #1d2c44, #17243a);
 }
 :root[data-theme="dark"] .control-dock {
   border-color: #354a69;
@@ -746,15 +714,10 @@ h1, h2, h3, p { margin-top: 0; }
 :root[data-theme="dark"] .mp-teams li,
 :root[data-theme="dark"] .mp-innings-card p,
 :root[data-theme="dark"] .mp-help,
-:root[data-theme="dark"] .profile-career-totals,
-:root[data-theme="dark"] .profile-match-meta,
-:root[data-theme="dark"] .profile-history-empty,
 :root[data-theme="dark"] .summary-detail,
 :root[data-theme="dark"] .game-message {
   color: #c0cde1;
 }
-:root[data-theme="dark"] .profile-stat-grid article span,
-:root[data-theme="dark"] .profile-match-heading strong,
 :root[data-theme="dark"] .scorecard-row > strong,
 :root[data-theme="dark"] .scorecard-row > span,
 :root[data-theme="dark"] .scorecard-header > span,
@@ -762,7 +725,6 @@ h1, h2, h3, p { margin-top: 0; }
 :root[data-theme="dark"] .setup-heading h2,
 :root[data-theme="dark"] .scorecard-heading h2,
 :root[data-theme="dark"] .commentary-heading h2,
-:root[data-theme="dark"] .profile-history-heading h3,
 :root[data-theme="dark"] .multiplayer-card h2 {
   color: var(--ink);
 }
@@ -825,19 +787,13 @@ h1, h2, h3, p { margin-top: 0; }
   color: #ffe4a0;
   background: #493a1e;
 }
-:root[data-theme="dark"] .review-outcome.won,
-:root[data-theme="dark"] .profile-outcome.won {
+:root[data-theme="dark"] .review-outcome.won {
   color: #a9edc3;
   background: #1b4936;
 }
-:root[data-theme="dark"] .review-outcome.lost,
-:root[data-theme="dark"] .profile-outcome.lost {
+:root[data-theme="dark"] .review-outcome.lost {
   color: #ffb5bc;
   background: #532b34;
-}
-:root[data-theme="dark"] .profile-outcome.draw {
-  color: #d3def0;
-  background: #33445d;
 }
 :root[data-theme="dark"] .reviews-drawer,
 :root[data-theme="dark"] .setup-footer,
@@ -921,7 +877,8 @@ h1, h2, h3, p { margin-top: 0; }
 .rematch-dialog-content > .mp-help { margin: 9px 0 16px; }
 .mp-rematch-dialog .primary-button { margin-top: 8px; }
 .mp-countdown-warning { color: var(--red) !important; }
-.mp-teams[hidden], .mp-lobby[hidden], .mp-match[hidden], .mp-controls [hidden] { display: none !important; }
+.mp-teams[hidden], .mp-lobby[hidden], .mp-match[hidden], .mp-controls[hidden], .mp-controls [hidden] { display: none !important; }
+.mp-controls:not([hidden]) { display: block; }
 #mp-lobby:not([hidden]) { display: block !important; }
 @media (max-width: 760px) {
   .multiplayer-card { padding: 19px 17px; }

@@ -30,13 +30,14 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   to predict recent player signs, and Hard predicts recent signs and avoids the
   predicted sign when batting.
 - For a private 1v1, create a room and share its five-character code or invite link.
-  Choose 1–10 overs (2 by default). Live toss calls are shared immediately, while
-  toss hands and ball choices stay secret until both players lock in; stalled
-  turns use a random sign after 12 seconds.
+  Choose 1–10 overs (2 by default). Toss hands and ball choices stay secret until
+  both players lock in; ODD/EVEN calls are assigned automatically and the winner
+  chooses whether to bat or bowl. Stalled turns use a random sign after 12 seconds.
 - For a team match, choose Team A or B and a 2v2, 3v3, or 5v5 size. The room host
   can choose 1–10 overs and fill open team places with computer teammates. Team
-  captains make the toss calls. Batters rotate on wickets and bowlers rotate after
-  each six-ball over.
+  captains receive automatic ODD/EVEN calls for the toss, then the winner chooses
+  whether to bat or bowl. Batters rotate on wickets and bowlers rotate after each
+  six-ball over.
 - After an online match, players can accept a rematch. The host chooses the new
   overs after everyone accepts, then the match starts with a fresh toss.
 - Matching nonzero signs are out, as are two zero signs. If the batter plays zero
