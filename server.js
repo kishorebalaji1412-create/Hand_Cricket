@@ -1043,14 +1043,28 @@ function replaceTeamPlayerWithBot(room, socketId) {
 function makeRoom(socket, data) {
   data = objectOrEmpty(data);
   if (!requirePlayerSession(socket)) return;
+  if (data.email && normalizeEmail(data.email) !== socket.data.authenticatedEmail) {
+    return sendError(socket, "The signed-in player does not match this session.");
+  }
+  const mode = data.mode === "team"
+    ? "team"
+    : [undefined, "1v1", "online"].includes(data.mode) ? "online" : null;
+  if (!mode) return sendError(socket, "Choose either a 1v1 or team room.");
+  const teamSize = mode === "team" ? Number(data.teamSize) : 2;
+  if (mode === "team" && ![2, 3, 5].includes(teamSize)) {
+    return sendError(socket, "Choose a 2v2, 3v3, or 5v5 team room.");
+  }
+  const overs = Number(data.overs);
+  if (!Number.isInteger(overs) || overs < 1 || overs > 10) {
+    return sendError(socket, "Choose between 1 and 10 overs per innings.");
+  }
+  if (mode === "team" && data.team !== undefined && !["A", "B"].includes(data.team)) {
+    return sendError(socket, "Choose Team A or Team B.");
+  }
   const { name: playerName, nickname } = socket.data.playerProfile;
   const name = nickname ? `${playerName} ${nickname}` : playerName;
-  const mode = data.mode === "team" ? "team" : "online";
-  const teamSize = mode === "team" && [2, 3, 5].includes(Number(data.teamSize)) ? Number(data.teamSize) : 2;
   const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
-  const oversLimit = Number.isInteger(Number(data.overs)) && Number(data.overs) >= 1 && Number(data.overs) <= 10
-    ? Number(data.overs)
-    : 2;
+  const oversLimit = overs;
   const team = mode === "team" && data.team === "B" ? "B" : "A";
   const code = makeCode();
   const room = {
@@ -1078,12 +1092,24 @@ function makeRoom(socket, data) {
 function joinRoom(socket, data) {
   data = objectOrEmpty(data);
   if (!requirePlayerSession(socket)) return;
+  if (data.email && normalizeEmail(data.email) !== socket.data.authenticatedEmail) {
+    return sendError(socket, "The signed-in player does not match this session.");
+  }
   const code = String(data?.code || "").trim().toUpperCase();
   const room = rooms.get(code);
   const { name: playerName, nickname } = socket.data.playerProfile;
   const name = nickname ? `${playerName} ${nickname}` : playerName;
   if (!room || room.phase !== "lobby") return sendError(socket, "That room is unavailable or the match has already started.");
+  if (data.mode !== undefined) {
+    const requestedMode = ["1v1", "online"].includes(data.mode) ? "online" : data.mode;
+    if (!["online", "team"].includes(requestedMode) || requestedMode !== room.mode) {
+      return sendError(socket, "That room does not match the selected match type.");
+    }
+  }
   if (room.players.size >= (room.mode === "team" ? room.teamSize * 2 : 2)) return sendError(socket, "That room is full.");
+  if (room.mode === "team" && !["A", "B"].includes(data.team)) {
+    return sendError(socket, "Choose Team A or Team B.");
+  }
   let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : data.team === "B" ? "B" : "A";
   if (room.mode === "team" && teamPlayers(room, team).length >= room.teamSize) return sendError(socket, `Team ${team} is full. Choose the other team.`);
   const player = {

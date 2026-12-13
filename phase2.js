@@ -75,6 +75,12 @@ let lastTurn = null;
 let overNoticeTimer = 0;
 let inningsBreakTimer = 0;
 let activeBreakEndsAt = null;
+let authenticatedSocketId = null;
+let authenticatedSessionToken = null;
+let authRequestedSocketId = null;
+let authRequestedSessionToken = null;
+let roomSocketConnectHandledId = null;
+let roomActionPending = false;
 
 function mpRemainingOvers(remainingBalls) {
   const overs = Math.floor(remainingBalls / 6);
@@ -360,13 +366,106 @@ function mpSetup() {
   };
 }
 
+function mpResumeSocketSession(session) {
+  if (
+    !mpSocket.connected || !session?.sessionToken ||
+    (authRequestedSocketId === mpSocket.id && authRequestedSessionToken === session.sessionToken)
+  ) return;
+  authRequestedSocketId = mpSocket.id;
+  authRequestedSessionToken = session.sessionToken;
+  mpSocket.emit("auth:resume", session);
+}
+
+function mpEnsureSocketAuthenticated() {
+  const session = window.getStoredPlayerSession?.();
+  if (!session?.email || !session.sessionToken) {
+    return Promise.reject(new Error("Sign in before creating or joining a room."));
+  }
+  if (
+    mpSocket.connected && authenticatedSocketId === mpSocket.id &&
+    authenticatedSessionToken === session.sessionToken &&
+    window.playerProfile?.email?.toLowerCase() === session.email.toLowerCase()
+  ) {
+    return Promise.resolve(window.playerProfile);
+  }
+
+  return new Promise((resolve, reject) => {
+    let connectionError = "";
+    const cleanup = () => {
+      window.clearTimeout(timeoutId);
+      mpSocket.off("auth:success", onAuthSuccess);
+      mpSocket.off("auth:error", onAuthError);
+      mpSocket.off("connect_error", onConnectError);
+    };
+    const finish = (error, profile) => {
+      cleanup();
+      if (error) reject(error);
+      else resolve(profile);
+    };
+    const onAuthSuccess = ({ profile, sessionToken }) => {
+      if (
+        profile?.email?.toLowerCase() !== session.email.toLowerCase() ||
+        sessionToken !== session.sessionToken
+      ) {
+        finish(new Error("The connected player session does not match this account."));
+        return;
+      }
+      finish(null, profile);
+    };
+    const onAuthError = (error) => {
+      finish(new Error(error?.message || "The player session could not be authenticated."));
+    };
+    const onConnectError = (error) => {
+      connectionError = error?.message || "The room server could not be reached.";
+    };
+    const timeoutId = window.setTimeout(() => {
+      finish(new Error(connectionError || "Timed out connecting to the room server. Try again."));
+    }, 5000);
+    mpSocket.on("auth:success", onAuthSuccess);
+    mpSocket.on("auth:error", onAuthError);
+    mpSocket.on("connect_error", onConnectError);
+
+    if (mpSocket.connected && roomSocketConnectHandledId !== mpSocket.id) {
+      roomSocketConnectHandledId = mpSocket.id;
+      mpResumeSocketSession(session);
+    } else if (!mpSocket.active) {
+      if (!mpSocket.connected) mpSocket.connect();
+    }
+  });
+}
+
+function mpRunRoomAction(eventName, payload) {
+  if (roomActionPending) return;
+  roomActionPending = true;
+  const session = window.getStoredPlayerSession?.();
+  const authenticated = mpSocket.connected &&
+    authenticatedSocketId === mpSocket.id &&
+    authenticatedSessionToken === session?.sessionToken;
+  if (!authenticated) mp$("#mp-status").textContent = "Connecting to room server...";
+
+  mpEnsureSocketAuthenticated().then((profile) => {
+    if (!profile?.name || !profile.email) {
+      throw new Error("Your signed-in player profile is unavailable. Sign in again.");
+    }
+    mpSocket.emit(eventName, {
+      ...payload,
+      name: profile.name,
+      email: profile.email,
+    });
+  }).catch((error) => {
+    console.error(`Could not send ${eventName}.`, error);
+    mpToast(error.message || "The room request could not be sent.");
+  }).finally(() => {
+    roomActionPending = false;
+  });
+}
+
 function mpCreateRoom(mode) {
   const teamMode = mode === "team";
   const name = mp$(`#${teamMode ? "team-name" : "online-name"}`).value.trim();
   if (!name) return mpToast("Enter your name before creating a room.");
-  mpSocket.emit("room:create", {
-    mode,
-    name,
+  mpRunRoomAction("room:create", {
+    mode: teamMode ? "team" : "1v1",
     origin: window.location.origin,
     ...mpSetup(),
     overs: Number(mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value),
@@ -381,9 +480,9 @@ function mpJoinRoom(mode) {
   const code = mp$(`#${teamMode ? "team-room-code" : "online-room-code"}`).value.trim().toUpperCase();
   if (!name) return mpToast("Enter your name before joining a room.");
   if (code.length !== 5) return mpToast("Enter the five-character room code.");
-  mpSocket.emit("room:join", {
+  mpRunRoomAction("room:join", {
     code,
-    name,
+    mode: teamMode ? "team" : "1v1",
     team: mp$("#team-side").value,
     origin: window.location.origin,
   });
@@ -801,10 +900,13 @@ async function mpRefreshPlayerProfile(session) {
 }
 
 mpSocket.on("connect", () => {
-  mp$("#mp-status").textContent = "Create a room or join with a friend's five-character code.";
+  roomSocketConnectHandledId = mpSocket.id;
+  mp$("#mp-status").textContent = roomActionPending
+    ? "Connecting to room server..."
+    : "Create a room or join with a friend's five-character code.";
   const savedSession = window.getStoredPlayerSession?.();
   if (savedSession) {
-    mpSocket.emit("auth:resume", savedSession);
+    mpResumeSocketSession(savedSession);
     void mpRefreshPlayerProfile(savedSession);
   } else if (!window.playerProfile) {
     window.showPlayerRegistration?.();
@@ -818,6 +920,10 @@ mpSocket.on("connect_error", (error) => {
   }
 });
 mpSocket.on("auth:success", ({ profile, sessionToken }) => {
+  authenticatedSocketId = mpSocket.id;
+  authenticatedSessionToken = sessionToken;
+  authRequestedSocketId = null;
+  authRequestedSessionToken = null;
   window.acceptPlayerSession?.(profile, sessionToken);
   flushSoloMatchOutbox();
   if (roomFromInvite && /^[A-Z0-9]{5}$/i.test(roomFromInvite) && !inviteJoinRequested) {
@@ -828,6 +934,8 @@ mpSocket.on("auth:success", ({ profile, sessionToken }) => {
   }
 });
 mpSocket.on("auth:error", (error) => {
+  authRequestedSocketId = null;
+  authRequestedSessionToken = null;
   window.handlePlayerAuthError?.(error);
 });
 mpSocket.on("auth:logged-out", () => {
@@ -954,6 +1062,11 @@ mpSocket.on("match:finished", ({ winner, reason, margin }) => {
   window.clearInterval(countdownTimer);
 });
 mpSocket.on("disconnect", () => {
+  authenticatedSocketId = null;
+  authenticatedSessionToken = null;
+  authRequestedSocketId = null;
+  authRequestedSessionToken = null;
+  roomSocketConnectHandledId = null;
   if (activeRoom) mp$("#mp-status").textContent = "Connection lost. Reconnect to continue the match.";
 });
 
