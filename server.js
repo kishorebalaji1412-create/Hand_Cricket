@@ -17,6 +17,13 @@ const authenticatingEmails = new Set();
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 let storage;
 
+app.use((request, response, next) => {
+  const extension = path.extname(request.path).toLowerCase();
+  if (request.path === "/" || [".html", ".js", ".css"].includes(extension)) {
+    response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  }
+  next();
+});
 app.use(express.json({ limit: "2kb" }));
 app.get("/api/reviews", async (_request, response) => {
   try {
@@ -55,34 +62,46 @@ app.post("/api/player/auth", async (request, response) => {
   if (!email || !name || name.length > 40 || nickname.length > 24 || ![6, 10].includes(preferredMode)) {
     return response.status(400).json({ ok: false, error: "Enter a valid email, player name, optional nickname, and hand mode." });
   }
-  const active = activeSessions.get(email);
-  if (
-    active && io.sockets.sockets.has(active.socketId) &&
-    active.sessionToken !== data.sessionToken
-  ) {
+  if (authenticatingEmails.has(email)) {
     return response.status(409).json({ ok: false, error: "This email is currently active in another session." });
   }
 
+  authenticatingEmails.add(email);
   try {
-    const existing = await storage.findPlayer(email);
     const sessionToken = typeof data.sessionToken === "string" && data.sessionToken
       ? data.sessionToken
       : crypto.randomBytes(32).toString("base64url");
-    const player = await storage.acquirePlayerSession({
+    const player = await storage.authenticatePlayer({
       email,
       name,
       nickname,
       preferredMode,
-      stats: { ...emptyPlayerStats(), ...existing?.stats },
-      matches: Array.isArray(existing?.matches) ? existing.matches.slice(0, 100) : [],
+      stats: emptyPlayerStats(),
+      matches: [],
     }, sessionToken);
     if (!player) {
       return response.status(409).json({ ok: false, error: "This email is currently active in another session." });
     }
+    const active = activeSessions.get(email);
+    if (active && active.sessionToken !== sessionToken) {
+      activeSessions.delete(email);
+      const oldSocket = io.sockets.sockets.get(active.socketId);
+      if (oldSocket) {
+        delete oldSocket.data.authenticatedEmail;
+        delete oldSocket.data.sessionToken;
+        delete oldSocket.data.playerProfile;
+        oldSocket.emit("auth:logged-out");
+        oldSocket.disconnect(true);
+      }
+    } else if (active && !io.sockets.sockets.has(active.socketId)) {
+      activeSessions.delete(email);
+    }
     response.json({ ok: true, player: publicPlayer(player), sessionToken });
   } catch (error) {
     console.error("Could not register or sign in player over HTTP.", error);
-    response.status(500).json({ ok: false, error: error.message });
+    response.status(503).json({ ok: false, error: "Player sign-in is temporarily unavailable." });
+  } finally {
+    authenticatingEmails.delete(email);
   }
 });
 

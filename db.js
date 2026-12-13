@@ -4,8 +4,23 @@ const fs = require("fs");
 const path = require("path");
 const { MongoClient } = require("mongodb");
 
+const MONGO_OPERATION_TIMEOUT_MS = 3000;
+
 function normalizePlayerEmail(email) {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
+function withTimeout(operation, timeoutMs, label) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const error = new Error(`${label} timed out after ${timeoutMs}ms`);
+      error.code = "MONGO_OPERATION_TIMEOUT";
+      reject(error);
+    }, timeoutMs);
+  });
+  return Promise.race([Promise.resolve().then(operation), timeout])
+    .finally(() => clearTimeout(timeoutId));
 }
 
 function readJson(filePath, fallback) {
@@ -59,7 +74,7 @@ function createJsonStorage(playersPath, reviewsPath) {
       players[email] = { ...player, email };
       writeJson(playersPath, players, 0o600);
     },
-    async acquirePlayerSession(player, sessionToken) {
+    async acquirePlayerSession(player, sessionToken, allowTakeover = false) {
       const email = normalizePlayerEmail(player.email);
       if (!email) throw new Error("Cannot authenticate a player without a valid email address");
       const players = readPlayers();
@@ -67,7 +82,7 @@ function createJsonStorage(playersPath, reviewsPath) {
         normalizePlayerEmail(savedPlayer?.email || key) === email
       );
       const existing = existingEntry?.[1] || null;
-      if (existing?.sessionActive && existing.sessionToken !== sessionToken) return null;
+      if (!allowTakeover && existing?.sessionActive && existing.sessionToken !== sessionToken) return null;
       for (const [key, savedPlayer] of Object.entries(players)) {
         if (key !== email && normalizePlayerEmail(savedPlayer?.email || key) === email) delete players[key];
       }
@@ -83,6 +98,14 @@ function createJsonStorage(playersPath, reviewsPath) {
       players[email] = saved;
       writeJson(playersPath, players, 0o600);
       return saved;
+    },
+    async authenticatePlayer(player, sessionToken) {
+      const existing = await this.findPlayer(player.email);
+      return this.acquirePlayerSession({
+        ...player,
+        stats: { ...player.stats, ...existing?.stats },
+        matches: Array.isArray(existing?.matches) ? existing.matches.slice(0, 100) : player.matches,
+      }, sessionToken, true);
     },
     async releasePlayerSession(email, sessionToken) {
       const player = await this.findPlayer(email);
@@ -106,25 +129,22 @@ function createJsonStorage(playersPath, reviewsPath) {
 
 async function createMongoStorage(uri) {
   const client = new MongoClient(uri, {
-    serverSelectionTimeoutMS: 5000,
-    connectTimeoutMS: 5000,
-    socketTimeoutMS: 5000,
+    serverSelectionTimeoutMS: MONGO_OPERATION_TIMEOUT_MS,
+    connectTimeoutMS: MONGO_OPERATION_TIMEOUT_MS,
+    socketTimeoutMS: MONGO_OPERATION_TIMEOUT_MS,
   });
   let players;
   let reviews;
   try {
-    await client.connect();
+    await withTimeout(() => client.connect(), MONGO_OPERATION_TIMEOUT_MS, "MongoDB connect");
     const database = client.db("hand_cricket");
     players = database.collection("players");
     reviews = database.collection("reviews");
-    await players.createIndex({ email: 1 }, { unique: true });
-    await reviews.createIndex({ createdAt: -1 });
+    await withTimeout(() => players.createIndex({ email: 1 }, { unique: true }), MONGO_OPERATION_TIMEOUT_MS, "MongoDB player index creation");
+    await withTimeout(() => reviews.createIndex({ createdAt: -1 }), MONGO_OPERATION_TIMEOUT_MS, "MongoDB review index creation");
   } catch (error) {
-    try {
-      await client.close();
-    } catch (closeError) {
-      console.error("Could not close the failed MongoDB connection.", closeError);
-    }
+    void withTimeout(() => client.close(), MONGO_OPERATION_TIMEOUT_MS, "MongoDB close")
+      .catch((closeError) => console.error("Could not close the failed MongoDB connection.", closeError));
     throw error;
   }
   console.log("Connected to MongoDB Atlas");
@@ -139,12 +159,12 @@ async function createMongoStorage(uri) {
       if (!email) throw new Error("Cannot save a player without a valid email address");
       await players.replaceOne({ email }, { ...player, email }, { upsert: true });
     },
-    async acquirePlayerSession(player, sessionToken) {
+    async acquirePlayerSession(player, sessionToken, allowTakeover = false) {
       const email = normalizePlayerEmail(player.email);
       if (!email) throw new Error("Cannot authenticate a player without a valid email address");
       try {
         const result = await players.updateOne(
-          {
+          allowTakeover ? { email } : {
             email,
             $or: [
               { sessionActive: { $ne: true } },
@@ -167,6 +187,14 @@ async function createMongoStorage(uri) {
         if (error.code === 11000) return null;
         throw error;
       }
+    },
+    async authenticatePlayer(player, sessionToken) {
+      const existing = await this.findPlayer(player.email);
+      return this.acquirePlayerSession({
+        ...player,
+        stats: { ...player.stats, ...existing?.stats },
+        matches: Array.isArray(existing?.matches) ? existing.matches.slice(0, 100) : player.matches,
+      }, sessionToken, true);
     },
     async releasePlayerSession(email, sessionToken) {
       const normalizedEmail = normalizePlayerEmail(email);
@@ -221,14 +249,9 @@ async function initializeStorage(options = {}) {
     if (!failoverPromise) {
       console.error("MongoDB operation failed; switching to local JSON storage.", error);
       activeStorage = createFallbackStorage();
-      failoverPromise = (async () => {
-        try {
-          await mongoStorage.close();
-        } catch (closeError) {
-          console.error("Could not close the failed MongoDB connection.", closeError);
-        }
-        return activeStorage;
-      })();
+      failoverPromise = Promise.resolve(activeStorage);
+      void withTimeout(() => mongoStorage.close(), MONGO_OPERATION_TIMEOUT_MS, "MongoDB close")
+        .catch((closeError) => console.error("Could not close the failed MongoDB connection.", closeError));
     }
     return failoverPromise;
   };
@@ -237,6 +260,7 @@ async function initializeStorage(options = {}) {
     "findPlayer",
     "savePlayer",
     "acquirePlayerSession",
+    "authenticatePlayer",
     "releasePlayerSession",
     "listReviews",
     "addReview",
@@ -244,7 +268,13 @@ async function initializeStorage(options = {}) {
     storage[method] = async (...args) => {
       const currentStorage = activeStorage;
       try {
-        return await currentStorage[method](...args);
+        if (currentStorage !== mongoStorage) return await currentStorage[method](...args);
+        const timeoutMs = method === "authenticatePlayer" ? 2500 : MONGO_OPERATION_TIMEOUT_MS;
+        return await withTimeout(
+          () => currentStorage[method](...args),
+          timeoutMs,
+          `MongoDB ${method}`,
+        );
       } catch (error) {
         if (currentStorage !== mongoStorage) throw error;
         const fallbackStorage = await switchToFallback(error);
@@ -252,7 +282,11 @@ async function initializeStorage(options = {}) {
       }
     };
   }
-  storage.close = async () => mongoStorage.close();
+  storage.close = async () => withTimeout(
+    () => mongoStorage.close(),
+    MONGO_OPERATION_TIMEOUT_MS,
+    "MongoDB close",
+  );
   return storage;
 }
 

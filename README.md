@@ -55,11 +55,13 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   (up to 40 reviews) when MongoDB is not configured.
 - Register or sign in with an email-based player profile to save career stats and
   recent match history across devices. A profile can have one active session at
-  a time; sign-in uses the email as an account identifier and does not verify
-  email ownership. Player data and session tokens are kept in the server-only
-  `players.json` file when MongoDB is not configured, while the current session
-  is cached in browser storage. Vs Computer, 1v1, and team results update the
-  profile's wins, losses, win rate, highest score, and match history.
+  a time; signing in again with the same email takes over that session and signs
+  out its connected device. Sign-in uses the email as an account identifier and
+  does not verify email ownership. Player data and session tokens are kept in
+  the server-only `players.json` file when MongoDB is not configured, while the
+  current session is cached in browser storage. Vs Computer, 1v1, and team
+  results update the profile's wins, losses, win rate, highest score, and match
+  history.
 - Player sign-in, session release, profile refresh, and match-history updates
   use the `/api/player/auth`, `/api/player/logout`, `/api/player/me`, and
   `/api/player/match` HTTP endpoints. Multiplayer Socket.io connections run
@@ -70,7 +72,8 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
 By default, player profiles and reviews use the local `players.json` and
 `reviews.json` files. Set `MONGODB_URI` to use MongoDB Atlas; the server
 connects to the `hand_cricket` database and creates the required player email
-and review date indexes on startup. MongoDB connection and operation failures
-switch storage to the local JSON files so the service can keep responding.
+and review date indexes on startup. MongoDB operations time out after three
+seconds (sign-in switches to JSON fallback after 2.5 seconds); connection,
+timeout, and network failures switch storage to the local JSON files.
 Fallback JSON data is local to the server instance and is not synchronized to
 Atlas. The MongoDB driver requires Node.js 20.19 or newer.

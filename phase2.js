@@ -210,7 +210,7 @@ window.requestPlayerAuthentication = async (credentials) => {
     ? savedSession.sessionToken
     : undefined;
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 6000);
   try {
     const response = await fetch("/api/player/auth", {
       method: "POST",
@@ -240,7 +240,7 @@ window.requestPlayerAuthentication = async (credentials) => {
     return result;
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("Sign-in timed out after 8 seconds. Check your connection and try again.");
+      throw new Error("Sign-in timed out after 6 seconds. Check your connection and try again.");
     }
     if (error instanceof TypeError && error.message === "Failed to fetch") {
       throw new Error("Unable to reach the player server. Check your connection and try again.");

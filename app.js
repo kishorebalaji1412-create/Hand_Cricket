@@ -108,7 +108,9 @@ window.getStoredPlayerSession = () => {
 window.showPlayerRegistration = (message = "") => {
   const dialog = $("#welcome-dialog");
   const status = $("#welcome-status");
+  dialog.style.display = "";
   dialog.removeAttribute("hidden");
+  dialog.hidden = false;
   status.textContent = message;
   status.style.color = "";
   const cachedProfile = cachedPlayerSession?.profile;
@@ -134,7 +136,10 @@ window.acceptPlayerSession = (profile, sessionToken) => {
     updateSelectedControls();
   }
   $("#welcome-status").textContent = "";
-  if ($("#welcome-dialog").open) $("#welcome-dialog").close();
+  const registrationDialog = $("#welcome-dialog");
+  if (registrationDialog.open) registrationDialog.close();
+  registrationDialog.hidden = true;
+  registrationDialog.style.display = "none";
   showScreen("home-screen");
 };
 
@@ -854,9 +859,11 @@ function postReview(event) {
 document.addEventListener("change", (event) => {
   if (event.target.matches('input[type="radio"]')) updateSelectedControls();
 });
-$("#player-registration-form").addEventListener("submit", (event) => {
+function submitPlayerRegistration(event) {
   event.preventDefault();
-  const fields = new FormData(event.currentTarget);
+  const form = $("#player-registration-form");
+  if (!form.reportValidity()) return;
+  const fields = new FormData(form);
   const credentials = {
     email: String(fields.get("email") || "").trim().toLowerCase(),
     name: String(fields.get("name") || "").trim(),
@@ -870,15 +877,18 @@ $("#player-registration-form").addEventListener("submit", (event) => {
   const status = $("#welcome-status");
   status.style.color = "";
   status.textContent = "Signing in...";
-  Promise.resolve(window.requestPlayerAuthentication?.(credentials)).catch((error) => {
+  Promise.resolve().then(() => window.requestPlayerAuthentication(credentials)).catch((error) => {
     console.error("Could not sign in the player.", error);
     status.textContent = error.message || "Player registration is temporarily unavailable.";
     status.style.color = "var(--red)";
   }).finally(() => {
     submitButton.disabled = false;
     submitButton.textContent = "Continue to the match";
+    if (status.textContent === "Signing in...") status.textContent = "";
   });
-});
+}
+$("#player-registration-form").addEventListener("submit", submitPlayerRegistration);
+$("#player-register-submit").addEventListener("click", submitPlayerRegistration);
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#profile-pill").addEventListener("click", () => {
   if ((window.playerProfile || cachedPlayerSession?.profile) && !$("#profile-dialog").open) $("#profile-dialog").showModal();
