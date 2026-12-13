@@ -938,6 +938,22 @@ $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);
 $("#mp-sound-toggle").addEventListener("click", toggleSound);
 $("#innings-break-start").addEventListener("click", startSecondInnings);
+[
+  ["create-online-room", "create", "online"],
+  ["join-online-room", "join", "online"],
+  ["create-team-room", "create", "team"],
+  ["join-team-room", "join", "team"],
+].forEach(([id, action, mode]) => {
+  $(`#${id}`).addEventListener("click", (event) => {
+    event.preventDefault();
+    if (typeof window.requestMultiplayerRoom !== "function") {
+      console.error("The multiplayer room handler is unavailable.");
+      $("#mp-status").textContent = "The room feature could not be loaded. Refresh and try again.";
+      return;
+    }
+    window.requestMultiplayerRoom(action, mode);
+  });
+});
 $("#review-form").addEventListener("submit", (event) => {
   if (!window.phase2HandlesReviews) postReview(event);
 });

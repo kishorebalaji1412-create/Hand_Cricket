@@ -165,6 +165,60 @@ app.get("/api/player/me", async (request, response) => {
   }
 });
 
+app.post("/api/room/create", async (request, response) => {
+  const data = objectOrEmpty(request.body);
+  try {
+    const player = await getRoomPlayerFromRequest(data);
+    if (typeof data.name !== "string" || !data.name.trim()) {
+      return response.status(400).json({ ok: false, error: "Enter your name before creating a room." });
+    }
+    const { socket, events } = makeHttpRoomSocket(player);
+    makeRoom(socket, data);
+    const failure = events.find((event) => event.name === "app:error");
+    if (failure) return response.status(400).json({ ok: false, error: failure.data });
+    const joined = events.find((event) => event.name === "room:joined");
+    const room = joined && rooms.get(joined.data.code);
+    if (!room) throw new Error("The room was not created.");
+    response.status(201).json({
+      ok: true,
+      room: { ...roomStateForPlayer(room, socket.id), invite: joined.data.invite },
+    });
+  } catch (error) {
+    if (!error.status) console.error("Could not create room over HTTP.", error);
+    response.status(error.status || 503).json({
+      ok: false,
+      error: error.status ? error.message : "The room could not be created.",
+    });
+  }
+});
+
+app.post("/api/room/join", async (request, response) => {
+  const data = objectOrEmpty(request.body);
+  try {
+    const player = await getRoomPlayerFromRequest(data);
+    if (typeof data.name !== "string" || !data.name.trim()) {
+      return response.status(400).json({ ok: false, error: "Enter your name before joining a room." });
+    }
+    const { socket, events } = makeHttpRoomSocket(player);
+    joinRoom(socket, data);
+    const failure = events.find((event) => event.name === "app:error");
+    if (failure) return response.status(400).json({ ok: false, error: failure.data });
+    const joined = events.find((event) => event.name === "room:joined");
+    const room = joined && rooms.get(joined.data.code);
+    if (!room) throw new Error("The room could not be joined.");
+    response.json({
+      ok: true,
+      room: { ...roomStateForPlayer(room, socket.id), invite: joined.data.invite },
+    });
+  } catch (error) {
+    if (!error.status) console.error("Could not join room over HTTP.", error);
+    response.status(error.status || 503).json({
+      ok: false,
+      error: error.status ? error.message : "The room could not be joined.",
+    });
+  }
+});
+
 app.use((error, _request, response, next) => {
   if (response.headersSent) return next(error);
   console.error("Request middleware failed.", error);
@@ -334,22 +388,58 @@ function publicRoom(room) {
   };
 }
 
+function roomStateForPlayer(room, playerId) {
+  const player = room.players.get(playerId);
+  return {
+    ...publicRoom(room),
+    selfId: playerId,
+    myTeam: player?.team,
+    host: room.hostId === playerId,
+  };
+}
+
 function sendRoomState(room) {
-  const snapshot = publicRoom(room);
   for (const player of room.players.values()) {
     if (!player.bot && player.connected) {
-      io.to(player.id).emit("room:state", {
-        ...snapshot,
-        selfId: player.id,
-        myTeam: player.team,
-        host: room.hostId === player.id,
-      });
+      io.to(player.id).emit("room:state", roomStateForPlayer(room, player.id));
     }
   }
 }
 
 function sendError(socket, message) {
   socket.emit("app:error", message);
+}
+
+async function getRoomPlayerFromRequest(data) {
+  const email = normalizeEmail(data.email);
+  if (!email || typeof data.sessionToken !== "string" || !data.sessionToken) {
+    const error = new Error("Sign in before creating or joining a room.");
+    error.status = 401;
+    throw error;
+  }
+  const player = await storage.findPlayer(email);
+  if (!player || player.sessionActive !== true || !sessionMatches(player.sessionToken, data.sessionToken)) {
+    const error = new Error("Your saved session expired. Sign in again.");
+    error.status = 401;
+    throw error;
+  }
+  return publicPlayer(player);
+}
+
+function makeHttpRoomSocket(player) {
+  const events = [];
+  return {
+    events,
+    socket: {
+      id: `http-${crypto.randomUUID()}`,
+      connected: false,
+      data: { authenticatedEmail: player.email, playerProfile: player },
+      join() {},
+      emit(name, data) {
+        events.push({ name, data });
+      },
+    },
+  };
 }
 
 function requirePlayerSession(socket) {
@@ -1058,14 +1148,15 @@ function makeRoom(socket, data) {
   if (!Number.isInteger(overs) || overs < 1 || overs > 10) {
     return sendError(socket, "Choose between 1 and 10 overs per innings.");
   }
-  if (mode === "team" && data.team !== undefined && !["A", "B"].includes(data.team)) {
+  const requestedTeam = data.teamSide ?? data.team;
+  if (mode === "team" && requestedTeam !== undefined && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
   const { name: playerName, nickname } = socket.data.playerProfile;
   const name = nickname ? `${playerName} ${nickname}` : playerName;
   const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
   const oversLimit = overs;
-  const team = mode === "team" && data.team === "B" ? "B" : "A";
+  const team = mode === "team" && requestedTeam === "B" ? "B" : "A";
   const code = makeCode();
   const room = {
     code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
@@ -1079,7 +1170,7 @@ function makeRoom(socket, data) {
     email: socket.data.authenticatedEmail,
     team,
     bot: false,
-    connected: true,
+    connected: socket.connected !== false,
     order: 0,
   });
   rooms.set(code, room);
@@ -1107,10 +1198,11 @@ function joinRoom(socket, data) {
     }
   }
   if (room.players.size >= (room.mode === "team" ? room.teamSize * 2 : 2)) return sendError(socket, "That room is full.");
-  if (room.mode === "team" && !["A", "B"].includes(data.team)) {
+  const requestedTeam = data.teamSide ?? data.team;
+  if (room.mode === "team" && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
-  let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : data.team === "B" ? "B" : "A";
+  let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : requestedTeam === "B" ? "B" : "A";
   if (room.mode === "team" && teamPlayers(room, team).length >= room.teamSize) return sendError(socket, `Team ${team} is full. Choose the other team.`);
   const player = {
     id: socket.id,
@@ -1118,16 +1210,59 @@ function joinRoom(socket, data) {
     email: socket.data.authenticatedEmail,
     team,
     bot: false,
-    connected: true,
+    connected: socket.connected !== false,
     order: teamPlayers(room, team).length,
   };
   room.players.set(socket.id, player);
   socket.join(code);
   socket.data.roomCode = code;
   socket.emit("room:joined", { code, invite: `${data.origin || ""}/?room=${code}`, mode: room.mode });
-  if (room.mode === "online" && room.players.size === 2) startMatch(room);
+  if (room.mode === "online" && room.players.size === 2 && [...room.players.values()].every((candidate) => candidate.connected)) {
+    startMatch(room);
+  }
   sendRoomState(room);
   if (room.mode === "team") io.to(code).emit("lobby:message", "Choose teams, then fill open slots with Computer teammates when ready.");
+}
+
+function attachRoom(socket, data, acknowledge) {
+  data = objectOrEmpty(data);
+  const respond = (result) => {
+    if (typeof acknowledge === "function") acknowledge(result);
+  };
+  if (!requirePlayerSession(socket)) return respond({ ok: false, error: "Sign in before joining a room." });
+  const code = String(data.code || "").trim().toUpperCase();
+  const room = rooms.get(code);
+  if (!room || room.phase !== "lobby") {
+    const error = "That room is unavailable or the match has already started.";
+    sendError(socket, error);
+    return respond({ ok: false, error });
+  }
+  const player = [...room.players.values()].find((candidate) =>
+    !candidate.bot && candidate.email === socket.data.authenticatedEmail
+  );
+  if (!player) {
+    const error = "Your player is not part of this room. Create or join it first.";
+    sendError(socket, error);
+    return respond({ ok: false, error });
+  }
+  const previousId = player.id;
+  room.players.delete(previousId);
+  player.id = socket.id;
+  player.connected = true;
+  room.players.set(socket.id, player);
+  if (room.hostId === previousId) room.hostId = socket.id;
+  socket.join(code);
+  socket.data.roomCode = code;
+  socket.emit("room:joined", {
+    code,
+    invite: `${data.origin || ""}/?room=${code}`,
+    mode: room.mode,
+  });
+  if (room.mode === "online" && room.players.size === 2 && [...room.players.values()].every((candidate) => candidate.connected)) {
+    startMatch(room);
+  }
+  sendRoomState(room);
+  respond({ ok: true, room: roomStateForPlayer(room, socket.id) });
 }
 
 io.on("connection", (socket) => {
@@ -1139,6 +1274,8 @@ io.on("connection", (socket) => {
   });
   socket.on("room:create", (data = {}) => makeRoom(socket, data));
   socket.on("room:join", (data = {}) => joinRoom(socket, data));
+  socket.on("room:attach", (data = {}, acknowledge) => attachRoom(socket, data, acknowledge));
+  socket.on("room:rejoin", (data = {}, acknowledge) => attachRoom(socket, data, acknowledge));
   socket.on("room:fill-bots", () => {
     if (!requirePlayerSession(socket)) return;
     const room = rooms.get(socket.data.roomCode);

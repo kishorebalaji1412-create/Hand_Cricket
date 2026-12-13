@@ -434,59 +434,102 @@ function mpEnsureSocketAuthenticated() {
   });
 }
 
-function mpRunRoomAction(eventName, payload) {
+function mpAttachRestRoom(room) {
+  mpEnsureSocketAuthenticated().then((profile) => new Promise((resolve, reject) => {
+    mpSocket.emit("room:attach", {
+      code: room.code,
+      email: profile.email,
+      origin: window.location.origin,
+    }, (result) => {
+      if (!result?.ok || !result.room) {
+        reject(new Error(result?.error || "The room connection could not be attached."));
+        return;
+      }
+      resolve(result.room);
+    });
+  })).then(mpHandleState).catch((error) => {
+    console.error("Could not attach the room to Socket.IO.", error);
+    mpToast(error.message || "The room was created, but live updates could not connect.");
+  });
+}
+
+async function mpRequestRoom(action, mode) {
   if (roomActionPending) return;
   roomActionPending = true;
-  const session = window.getStoredPlayerSession?.();
-  const authenticated = mpSocket.connected &&
-    authenticatedSocketId === mpSocket.id &&
-    authenticatedSessionToken === session?.sessionToken;
-  if (!authenticated) mp$("#mp-status").textContent = "Connecting to room server...";
-
-  mpEnsureSocketAuthenticated().then((profile) => {
-    if (!profile?.name || !profile.email) {
-      throw new Error("Your signed-in player profile is unavailable. Sign in again.");
+  const teamMode = mode === "team";
+  const button = mp$(`#${action === "create"
+    ? teamMode ? "create-team-room" : "create-online-room"
+    : teamMode ? "join-team-room" : "join-online-room"}`);
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = action === "create" ? "Creating..." : "Joining...";
+  mp$("#mp-status").textContent = action === "create" ? "Creating room..." : "Joining room...";
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 6000);
+  try {
+    const session = window.getStoredPlayerSession?.();
+    const profile = window.playerProfile;
+    if (!session?.email || !session.sessionToken || !profile?.name) {
+      throw new Error("Sign in before creating or joining a room.");
     }
-    mpSocket.emit(eventName, {
-      ...payload,
+    const name = mp$(`#${teamMode ? "team-name" : "online-name"}`).value.trim();
+    if (!name) throw new Error("Enter your name before creating or joining a room.");
+    const teamSide = mp$("#team-side").value;
+    const payload = {
       name: profile.name,
-      email: profile.email,
+      email: session.email,
+      sessionToken: session.sessionToken,
+      origin: window.location.origin,
+      teamSide,
+    };
+    if (action === "create") {
+      Object.assign(payload, {
+        mode: teamMode ? "team" : "1v1",
+        overs: Number(mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value),
+        teamSize: Number(mp$("#team-size").value),
+        maxSign: mpSetup().maxSign,
+        wicketLimit: mpSetup().wicketLimit,
+      });
+    } else {
+      const code = mp$(`#${teamMode ? "team-room-code" : "online-room-code"}`).value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) throw new Error("Enter the five-character room code.");
+      Object.assign(payload, { code, mode: teamMode ? "team" : "1v1" });
+    }
+    const response = await fetch(`/api/room/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
     });
-  }).catch((error) => {
-    console.error(`Could not send ${eventName}.`, error);
-    mpToast(error.message || "The room request could not be sent.");
-  }).finally(() => {
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error(`The room server returned an invalid response (HTTP ${response.status}).`);
+    }
+    if (!response.ok || !result?.ok || !result.room) {
+      throw new Error(result?.error || `The room request failed with HTTP ${response.status}.`);
+    }
+    activeRoom = result.room;
+    inviteLink = result.room.invite || `${window.location.origin}/?room=${result.room.code}`;
+    mpShowScreen();
+    mpHandleState(result.room);
+    mp$("#mp-status").textContent = `Connected to room ${result.room.code}.`;
+    mpAttachRestRoom(result.room);
+  } catch (error) {
+    console.error(`Could not ${action} multiplayer room.`, error);
+    mpToast(error.name === "AbortError"
+      ? "The room request timed out. Check your connection and try again."
+      : error.message || `The room could not be ${action === "create" ? "created" : "joined"}.`);
+  } finally {
+    window.clearTimeout(timeoutId);
+    button.disabled = false;
+    button.textContent = originalLabel;
     roomActionPending = false;
-  });
+  }
 }
 
-function mpCreateRoom(mode) {
-  const teamMode = mode === "team";
-  const name = mp$(`#${teamMode ? "team-name" : "online-name"}`).value.trim();
-  if (!name) return mpToast("Enter your name before creating a room.");
-  mpRunRoomAction("room:create", {
-    mode: teamMode ? "team" : "1v1",
-    origin: window.location.origin,
-    ...mpSetup(),
-    overs: Number(mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value),
-    team: mp$("#team-side").value,
-    teamSize: Number(mp$("#team-size").value),
-  });
-}
-
-function mpJoinRoom(mode) {
-  const teamMode = mode === "team";
-  const name = mp$(`#${teamMode ? "team-name" : "online-name"}`).value.trim();
-  const code = mp$(`#${teamMode ? "team-room-code" : "online-room-code"}`).value.trim().toUpperCase();
-  if (!name) return mpToast("Enter your name before joining a room.");
-  if (code.length !== 5) return mpToast("Enter the five-character room code.");
-  mpRunRoomAction("room:join", {
-    code,
-    mode: teamMode ? "team" : "1v1",
-    team: mp$("#team-side").value,
-    origin: window.location.origin,
-  });
-}
+window.requestMultiplayerRoom = (action, mode) => mpRequestRoom(action, mode);
 
 function mpSetHands(playerSign = 0, opponentSign = 0, ready = true) {
   const render = (selector, sign, opponent) => {
@@ -612,9 +655,10 @@ function mpRenderLobby(room) {
   const isTeam = room.mode === "team";
   mp$("#mp-teams").hidden = !isTeam;
   mp$("#fill-team-bots").hidden = !isTeam || !room.host;
-  mp$("#mp-invite-help").textContent = isTeam
+  const inviteInstructions = isTeam
     ? `Invite friends with this link. Choose Team A or Team B before filling open places for a ${room.teamSize}v${room.teamSize} match.`
     : "Share this private link. Your friend can join without changing your Vs Computer setup.";
+  mp$("#mp-invite-help").textContent = `${inviteInstructions} ${inviteLink}`;
   if (isTeam) {
     for (const [team, selector] of [["A", "#mp-team-a"], ["B", "#mp-team-b"]]) {
       const list = mp$(selector);
@@ -640,7 +684,9 @@ function mpRenderLobby(room) {
       }
     }
   } else {
-    mp$("#mp-lobby-message").textContent = `${room.players.length}/2 players joined. Share the invite link and wait for your opponent.`;
+    const playerNames = room.players.map((player) => player.name).join(", ");
+    mp$("#mp-lobby-message").textContent =
+      `${room.players.length}/2 players joined${playerNames ? `: ${playerNames}` : ""}. Share the invite link and wait for your opponent.`;
   }
 }
 
@@ -703,6 +749,10 @@ function mpHandleState(room) {
   mpRenderRematch(room);
   if (room.mode === "team" && room.phase === "lobby") {
     mp$("#mp-lobby-message").textContent = `${room.players.length}/${room.teamSize * 2} players joined. Fill open slots with Computer teammates when ready.`;
+  } else if (room.phase === "lobby") {
+    const playerNames = room.players.map((player) => player.name).join(", ");
+    mp$("#mp-lobby-message").textContent =
+      `${room.players.length}/2 players joined${playerNames ? `: ${playerNames}` : ""}. Share the invite link and wait for your opponent.`;
   }
   if (room.phase !== "lobby") mpRenderScorecard(room);
   mpRenderCommentary(room);
@@ -1070,10 +1120,6 @@ mpSocket.on("disconnect", () => {
   if (activeRoom) mp$("#mp-status").textContent = "Connection lost. Reconnect to continue the match.";
 });
 
-mp$("#create-online-room").addEventListener("click", () => mpCreateRoom("online"));
-mp$("#join-online-room").addEventListener("click", () => mpJoinRoom("online"));
-mp$("#create-team-room").addEventListener("click", () => mpCreateRoom("team"));
-mp$("#join-team-room").addEventListener("click", () => mpJoinRoom("team"));
 mp$("#fill-team-bots").addEventListener("click", () => mpSocket.emit("room:fill-bots"));
 document.querySelectorAll('input[name="multiplayer-call"]').forEach((input) => {
   input.addEventListener("change", () => {
