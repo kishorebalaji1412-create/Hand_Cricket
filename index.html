@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=4" />
+    <link rel="stylesheet" href="./styles.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -68,11 +68,36 @@
             </div>
           </div>
 
-          <section class="setup-card" aria-labelledby="setup-title">
+          <section id="mode-selector" class="mode-selector" aria-label="Choose a game mode">
+            <button class="mode-option" type="button" data-mode-option="computer">
+              <span class="mode-option-copy">
+                <strong>Play with Computer</strong>
+                <span>Challenge Easy, Medium, or Hard AI</span>
+              </span>
+              <span class="mode-option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="mode-option" type="button" data-mode-option="online">
+              <span class="mode-option-copy">
+                <strong>Play Online with Friend (1v1)</strong>
+                <span>Create or join a private 1v1 room code</span>
+              </span>
+              <span class="mode-option-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="mode-option" type="button" data-mode-option="team">
+              <span class="mode-option-copy">
+                <strong>Team Match Multiplayer</strong>
+                <span>2v2, 3v3, or 5v5 squad matches with friends or AI teammates</span>
+              </span>
+              <span class="mode-option-arrow" aria-hidden="true">→</span>
+            </button>
+          </section>
+
+          <section id="computer-setup-panel" class="setup-card home-mode-panel" aria-labelledby="setup-title" hidden>
+            <button class="outline-button mode-back-button" type="button" data-back-to-modes>&lt;- Back to Modes</button>
             <div class="setup-heading">
               <div>
-                <p class="eyebrow">BEFORE YOU WALK OUT</p>
-                <h2 id="setup-title">Set up your match</h2>
+                <p class="eyebrow">MATCH SETTINGS</p>
+                <h2 id="setup-title" class="mode-setup-title" tabindex="-1">Play with Computer</h2>
               </div>
               <span class="setup-step">01 <span>/ 01</span></span>
             </div>
@@ -123,63 +148,77 @@
 
             <div class="setup-footer">
               <span><span class="tip-icon">✳</span> No two innings are ever the same.</span>
-              <button id="start-match" class="primary-button">Set up the toss <span aria-hidden="true">↗</span></button>
+              <button id="start-match" class="primary-button" type="button">Play with Computer <span aria-hidden="true">↗</span></button>
             </div>
           </section>
 
-          <section class="multiplayer-options" aria-label="Multiplayer game modes">
-            <article class="multiplayer-card">
-              <p class="eyebrow">BRING A FRIEND</p>
-              <h2>Play Online (1v1)</h2>
-              <p>Create a private room or join a friend's room code. No room is needed for Vs Computer.</p>
-              <label class="field-label" for="online-name">Your name</label>
-              <input id="online-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
-              <div class="multiplayer-field">
-                <label class="field-label" for="online-overs">Overs per innings</label>
-                <select id="online-overs" class="multiplayer-input">
-                  <option value="1">1 over</option><option value="2" selected>2 overs</option>
-                  <option value="3">3 overs</option><option value="4">4 overs</option>
-                  <option value="5">5 overs</option><option value="6">6 overs</option>
-                  <option value="7">7 overs</option><option value="8">8 overs</option>
-                  <option value="9">9 overs</option><option value="10">10 overs</option>
-                </select>
-              </div>
-              <div class="multiplayer-form-row">
-                <button id="create-online-room" class="primary-button" type="button">Create Room</button>
-                <label class="visually-hidden" for="online-room-code">Room code</label>
-                <input id="online-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
-                <button id="join-online-room" class="outline-button" type="button">Join Room</button>
-              </div>
-              <p id="online-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
-            </article>
-            <article class="multiplayer-card">
-              <p class="eyebrow">PLAY AS A SIDE</p>
-              <h2>Team Match</h2>
-              <p>Pick a team size and side. Fill any open places with Computer teammates when your friends are ready.</p>
-              <label class="field-label" for="team-name">Your name</label>
-              <input id="team-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
-              <div class="multiplayer-form-row team-form-row">
-                <label class="field-label" for="team-size">Players per team</label>
-                <select id="team-size" class="multiplayer-input"><option value="2">2v2</option><option value="3">3v3</option><option value="5">5v5</option></select>
-                <label class="field-label" for="team-side">Join team</label>
-                <select id="team-side" class="multiplayer-input"><option value="A">Team A</option><option value="B">Team B</option></select>
-                <label class="field-label" for="team-overs">Overs per innings</label>
-                <select id="team-overs" class="multiplayer-input">
-                  <option value="1">1 over</option><option value="2" selected>2 overs</option>
-                  <option value="3">3 overs</option><option value="4">4 overs</option>
-                  <option value="5">5 overs</option><option value="6">6 overs</option>
-                  <option value="7">7 overs</option><option value="8">8 overs</option>
-                  <option value="9">9 overs</option><option value="10">10 overs</option>
-                </select>
-                <button id="create-team-room" class="primary-button" type="button">Create Team Room</button>
-              </div>
-              <div class="multiplayer-form-row">
-                <label class="visually-hidden" for="team-room-code">Team room code</label>
-                <input id="team-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
-                <button id="join-team-room" class="outline-button" type="button">Join Team Room</button>
-              </div>
-              <p id="team-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
-            </article>
+          <section id="online-setup-panel" class="multiplayer-card home-mode-panel" aria-labelledby="online-setup-title" hidden>
+            <button class="outline-button mode-back-button" type="button" data-back-to-modes>&lt;- Back to Modes</button>
+            <p class="eyebrow">BRING A FRIEND</p>
+            <h2 id="online-setup-title" class="mode-setup-title" tabindex="-1">1v1 Online Setup</h2>
+            <p>Create a private room or join a friend's room code. No room is needed for Vs Computer.</p>
+            <label class="field-label" for="online-name">Your name</label>
+            <input id="online-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
+            <div class="multiplayer-field">
+              <label class="field-label" for="online-max-sign">Hand Sign Mode</label>
+              <select id="online-max-sign" class="multiplayer-input">
+                <option value="6" selected>Classic 0–6</option>
+                <option value="10">Extended 0–10</option>
+              </select>
+            </div>
+            <div class="multiplayer-field">
+              <label class="field-label" for="online-overs">Overs per innings</label>
+              <select id="online-overs" class="multiplayer-input">
+                <option value="1">1 over</option><option value="2" selected>2 overs</option>
+                <option value="5">5 overs</option><option value="10">10 overs</option>
+              </select>
+            </div>
+            <div class="multiplayer-field">
+              <label class="field-label" for="online-wicket-limit">Wickets</label>
+              <select id="online-wicket-limit" class="multiplayer-input">
+                <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option>
+              </select>
+            </div>
+            <div class="multiplayer-form-row">
+              <button id="create-online-room" class="primary-button" type="button">Create Room</button>
+              <label class="visually-hidden" for="online-room-code">Room code</label>
+              <input id="online-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
+              <button id="join-online-room" class="outline-button" type="button">Join Room</button>
+            </div>
+            <p id="online-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
+          </section>
+          <section id="team-setup-panel" class="multiplayer-card home-mode-panel" aria-labelledby="team-setup-title" hidden>
+            <button class="outline-button mode-back-button" type="button" data-back-to-modes>&lt;- Back to Modes</button>
+            <p class="eyebrow">PLAY AS A SIDE</p>
+            <h2 id="team-setup-title" class="mode-setup-title" tabindex="-1">Team Match Setup</h2>
+            <p>Pick a team size and side. Fill any open places with Computer teammates when your friends are ready.</p>
+            <label class="field-label" for="team-name">Your name</label>
+            <input id="team-name" class="multiplayer-input" maxlength="24" autocomplete="name" placeholder="Enter your name" />
+            <div class="multiplayer-field">
+              <label class="field-label" for="team-max-sign">Hand Sign Mode</label>
+              <select id="team-max-sign" class="multiplayer-input">
+                <option value="6" selected>Classic 0–6</option>
+                <option value="10">Extended 0–10</option>
+              </select>
+            </div>
+            <div class="multiplayer-form-row team-form-row">
+              <label class="field-label" for="team-size">Players per team</label>
+              <select id="team-size" class="multiplayer-input"><option value="2">2v2</option><option value="3">3v3</option><option value="5">5v5</option></select>
+              <label class="field-label" for="team-side">Join team</label>
+              <select id="team-side" class="multiplayer-input"><option value="A">Team A</option><option value="B">Team B</option></select>
+              <label class="field-label" for="team-overs">Overs per innings</label>
+              <select id="team-overs" class="multiplayer-input">
+                <option value="1">1 over</option><option value="2" selected>2 overs</option>
+                <option value="5">5 overs</option><option value="10">10 overs</option>
+              </select>
+              <button id="create-team-room" class="primary-button" type="button">Create Team Room</button>
+            </div>
+            <div class="multiplayer-form-row">
+              <label class="visually-hidden" for="team-room-code">Team room code</label>
+              <input id="team-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
+              <button id="join-team-room" class="outline-button" type="button">Join Team Room</button>
+            </div>
+            <p id="team-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
           </section>
 
           <section class="reviews-section" aria-labelledby="reviews-title">
@@ -480,7 +519,7 @@
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="./app.js?v=4"></script>
+    <script src="./app.js?v=5"></script>
     <script src="./phase2.js?v=8"></script>
   </body>
 </html>

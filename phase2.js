@@ -439,13 +439,6 @@ function mpShowScreen() {
   window.showScreen("online-screen");
 }
 
-function mpSetup() {
-  return {
-    maxSign: Number(document.querySelector('input[name="mode"]:checked')?.value) === 10 ? 10 : 6,
-    wicketLimit: Number(document.querySelector('input[name="wickets"]:checked')?.value) || 3,
-  };
-}
-
 function mpResumeSocketSession(session) {
   if (
     !mpSocket.connected || !session?.sessionToken ||
@@ -566,13 +559,14 @@ async function mpRequestRoom(action, mode, clickedButton) {
       teamSide,
     };
     if (action === "create") {
-      Object.assign(payload, {
+      const createSettings = {
         mode: teamMode ? "team" : "1v1",
         overs: Number(mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value),
         teamSize: Number(mp$("#team-size").value),
-        maxSign: mpSetup().maxSign,
-        wicketLimit: mpSetup().wicketLimit,
-      });
+        maxSign: Number(mp$(`#${teamMode ? "team" : "online"}-max-sign`).value),
+      };
+      if (!teamMode) createSettings.wicketLimit = Number(mp$("#online-wicket-limit").value);
+      Object.assign(payload, createSettings);
     } else {
       const code = mp$(`#${teamMode ? "team-room-code" : "online-room-code"}`).value.trim().toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) throw new Error("Enter the five-character room code.");

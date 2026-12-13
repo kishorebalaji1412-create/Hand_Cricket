@@ -1159,14 +1159,21 @@ function makeRoom(socket, data) {
     return sendError(socket, "Choose a 2v2, 3v3, or 5v5 team room.");
   }
   const overs = Number(data.overs);
-  if (!Number.isInteger(overs) || overs < 1 || overs > 10) {
-    return sendError(socket, "Choose between 1 and 10 overs per innings.");
+  if (![1, 2, 5, 10].includes(overs)) {
+    return sendError(socket, "Choose 1, 2, 5, or 10 overs per innings.");
+  }
+  const maxSign = data.maxSign === undefined ? 6 : Number(data.maxSign);
+  if (![6, 10].includes(maxSign)) {
+    return sendError(socket, "Choose Classic 0–6 or Extended 0–10 hand mode.");
+  }
+  const requestedWicketLimit = data.wicketLimit === undefined ? 3 : Number(data.wicketLimit);
+  if (mode === "online" && ![1, 3, 5].includes(requestedWicketLimit)) {
+    return sendError(socket, "Choose 1, 3, or 5 wickets.");
   }
   const requestedTeam = data.teamSide ?? data.team;
   if (mode === "team" && requestedTeam !== undefined && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
-  const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
   const oversLimit = overs;
   const team = mode === "team" && requestedTeam === "B" ? "B" : "A";
   const requestedName = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
@@ -1176,7 +1183,8 @@ function makeRoom(socket, data) {
   const code = makeCode();
   const name = requestedName || activePlayerDisplayName(socket.data.playerProfile);
   const room = {
-    code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
+    code, mode, teamSize, maxSign, oversLimit,
+    wicketLimit: mode === "team" ? teamSize - 1 : requestedWicketLimit,
     matchId: null,
     phase: "lobby", players: new Map(), hostId: socket.id, innings: [], inningsIndex: 0, target: null, winner: null,
     commentary: [], inningsBreak: null, finishReason: null, winningMargin: 0,

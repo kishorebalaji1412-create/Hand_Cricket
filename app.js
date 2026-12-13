@@ -19,6 +19,13 @@ let overNoticeTimer = 0;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const homeModeSelector = $("#mode-selector");
+const homeModePanels = {
+  computer: $("#computer-setup-panel"),
+  online: $("#online-setup-panel"),
+  team: $("#team-setup-panel"),
+};
+let activeHomeMode = null;
 const randomSign = (max) => Math.floor(Math.random() * max) + 1;
 const randomGameSign = (max) => Math.floor(Math.random() * (max + 1));
 const oversText = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
@@ -187,6 +194,22 @@ function showScreen(id) {
     screen.classList.toggle("active", active);
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function showHomeMode(mode) {
+  const previousMode = activeHomeMode;
+  homeModeSelector.hidden = Boolean(mode);
+  for (const [name, panel] of Object.entries(homeModePanels)) {
+    panel.hidden = name !== mode;
+  }
+  activeHomeMode = mode;
+  if (mode) {
+    $(".mode-setup-title", homeModePanels[mode]).focus();
+  } else if (previousMode) {
+    $$("[data-mode-option]")
+      .find((button) => button.dataset.modeOption === previousMode)
+      ?.focus();
+  }
 }
 
 function makeHandImage(value, ready = false) {
@@ -371,7 +394,7 @@ function renderTossArenaLabels() {
     playerName === "You" ? "You" : `You · ${playerName}`;
 }
 
-function startMatch() {
+function startComputerMatch() {
   const inningsDialog = $("#innings-break-dialog");
   if (inningsDialog.open) inningsDialog.close();
   window.clearTimeout(overNoticeTimer);
@@ -926,7 +949,13 @@ $("#player-register-submit").addEventListener("click", submitPlayerRegistration)
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#profile-sign-in").addEventListener("click", () => window.showPlayerRegistration?.());
 $("#innings-break-dialog").addEventListener("cancel", (event) => event.preventDefault());
-$("#start-match").addEventListener("click", startMatch);
+$("#start-match").addEventListener("click", startComputerMatch);
+$$("[data-mode-option]").forEach((button) => {
+  button.addEventListener("click", () => showHomeMode(button.dataset.modeOption));
+});
+$$("[data-back-to-modes]").forEach((button) => {
+  button.addEventListener("click", () => showHomeMode(null));
+});
 $("#theme-toggle").addEventListener("click", toggleTheme);
 $("#toss-sound-toggle").addEventListener("click", toggleSound);
 $("#game-sound-toggle").addEventListener("click", toggleSound);
@@ -952,8 +981,11 @@ $("#review-form").addEventListener("submit", (event) => {
   if (!window.phase2HandlesReviews) postReview(event);
 });
 initializeTheme();
-$("#play-again").addEventListener("click", startMatch);
-$("#change-mode").addEventListener("click", () => showScreen("home-screen"));
+$("#play-again").addEventListener("click", startComputerMatch);
+$("#change-mode").addEventListener("click", () => {
+  showHomeMode(null);
+  showScreen("home-screen");
+});
 $$(".back-button").forEach((button) => button.addEventListener("click", () => showScreen(button.dataset.screen)));
 let heroSign = 0;
 const heroHand = $("#hero-hand");
