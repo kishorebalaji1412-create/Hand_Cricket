@@ -105,7 +105,7 @@ let tossChoiceSent = false;
 let turnEndsAt = 0;
 let countdownTimer = 0;
 let lastTurn = null;
-let overNoticeTimer = 0;
+let mpOverNoticeTimer = 0;
 let inningsBreakTimer = 0;
 let activeBreakEndsAt = null;
 let authenticatedSocketId = null;
@@ -167,8 +167,8 @@ function mpShowOverComplete(details) {
     `Score: ${details.runs}/${details.wickets} · ${mpRemainingOvers(details.remainingBalls)}`;
   mp$("#mp-arena-notice-countdown").textContent = "";
   notice.hidden = false;
-  window.clearTimeout(overNoticeTimer);
-  overNoticeTimer = window.setTimeout(() => { notice.hidden = true; }, 1500);
+  window.clearTimeout(mpOverNoticeTimer);
+  mpOverNoticeTimer = window.setTimeout(() => { notice.hidden = true; }, 1500);
   window.playGameSound?.("over");
 }
 
@@ -177,7 +177,7 @@ function mpShowInningsBreak(details) {
   const notice = mp$("#mp-arena-notice");
   if (activeBreakEndsAt === details.endsAt) return;
   activeBreakEndsAt = details.endsAt;
-  window.clearTimeout(overNoticeTimer);
+  window.clearTimeout(mpOverNoticeTimer);
   window.clearInterval(inningsBreakTimer);
   notice.classList.add("innings-break-notice");
   mp$("#mp-arena-notice-title").textContent = details.reason === "all-out"
@@ -362,7 +362,7 @@ window.logoutPlayerSession = () => {
     inviteLink = "";
     lastTurn = null;
     window.clearInterval(countdownTimer);
-    window.clearTimeout(overNoticeTimer);
+    window.clearTimeout(mpOverNoticeTimer);
     window.clearInterval(inningsBreakTimer);
     activeBreakEndsAt = null;
     window.showScreen("home-screen");
@@ -1053,7 +1053,7 @@ mpSocket.on("room:joined", ({ code, invite }) => {
   tossChoiceSent = false;
   moveLocked = false;
   lastTurn = null;
-  window.clearTimeout(overNoticeTimer);
+  window.clearTimeout(mpOverNoticeTimer);
   window.clearInterval(inningsBreakTimer);
   activeBreakEndsAt = null;
   mp$("#mp-arena-notice").hidden = true;
@@ -1198,7 +1198,7 @@ mp$("#mp-leave").addEventListener("click", () => {
   lastTurn = null;
   if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
   window.clearInterval(countdownTimer);
-  window.clearTimeout(overNoticeTimer);
+  window.clearTimeout(mpOverNoticeTimer);
   window.clearInterval(inningsBreakTimer);
   activeBreakEndsAt = null;
   window.showScreen("home-screen");
