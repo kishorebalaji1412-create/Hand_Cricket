@@ -878,6 +878,7 @@ h1, h2, h3, p { margin-top: 0; }
 .mp-lobby .setup-heading { margin-bottom: 12px; }
 .mp-lobby .setup-heading h2 { font-size: 22px; }
 .mp-help { color: var(--muted); font-size: 11px; line-height: 1.6; }
+.mp-room-error { margin: 10px 0 0; color: var(--red); }
 .mp-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
 .mp-teams section { padding: 13px; border: 1px solid var(--line); border-radius: 5px; background: #f8faff; }
 .mp-teams h3 { margin: 0 0 8px; color: var(--blue); font: 700 11px var(--font-display); }

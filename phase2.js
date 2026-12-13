@@ -1,5 +1,34 @@
 "use strict";
 
+const roomButtonActions = {
+  "create-online-room": ["create", "online"],
+  "join-online-room": ["join", "online"],
+  "create-team-room": ["create", "team"],
+  "join-team-room": ["join", "team"],
+};
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element
+    ? event.target.closest("button[id]")
+    : null;
+  const action = button && Object.hasOwn(roomButtonActions, button.id)
+    ? roomButtonActions[button.id]
+    : null;
+  if (!action) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (button.disabled) return;
+  if (typeof window.requestMultiplayerRoom !== "function") {
+    const error = button.closest(".multiplayer-card")?.querySelector('[role="alert"]');
+    if (error) {
+      error.textContent = "The room feature could not be loaded. Refresh and try again.";
+      error.hidden = false;
+    }
+    return;
+  }
+  void window.requestMultiplayerRoom(...action, button);
+}, true);
+
 window.phase2HandlesReviews = true;
 
 window.applyAuthenticatedPlayer = (result) => {
@@ -453,13 +482,16 @@ function mpAttachRestRoom(room) {
   });
 }
 
-async function mpRequestRoom(action, mode) {
+async function mpRequestRoom(action, mode, clickedButton) {
   if (roomActionPending) return;
   roomActionPending = true;
   const teamMode = mode === "team";
-  const button = mp$(`#${action === "create"
+  const button = clickedButton || mp$(`#${action === "create"
     ? teamMode ? "create-team-room" : "create-online-room"
     : teamMode ? "join-team-room" : "join-online-room"}`);
+  const roomError = mp$(`#${teamMode ? "team" : "online"}-room-error`);
+  roomError.hidden = true;
+  roomError.textContent = "";
   const originalLabel = button.textContent;
   button.disabled = true;
   button.textContent = action === "create" ? "Creating..." : "Joining...";
@@ -473,10 +505,10 @@ async function mpRequestRoom(action, mode) {
       throw new Error("Sign in before creating or joining a room.");
     }
     const name = mp$(`#${teamMode ? "team-name" : "online-name"}`).value.trim();
-    if (!name) throw new Error("Enter your name before creating or joining a room.");
+    if (!name || name.length > 24) throw new Error("Enter a name between 1 and 24 characters.");
     const teamSide = mp$("#team-side").value;
     const payload = {
-      name: profile.name,
+      name,
       email: session.email,
       sessionToken: session.sessionToken,
       origin: window.location.origin,
@@ -514,13 +546,17 @@ async function mpRequestRoom(action, mode) {
     inviteLink = result.room.invite || `${window.location.origin}/?room=${result.room.code}`;
     mpShowScreen();
     mpHandleState(result.room);
+    if (result.room.phase === "lobby") {
+      mp$("#mp-lobby").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     mp$("#mp-status").textContent = `Connected to room ${result.room.code}.`;
     mpAttachRestRoom(result.room);
   } catch (error) {
     console.error(`Could not ${action} multiplayer room.`, error);
-    mpToast(error.name === "AbortError"
+    roomError.textContent = error.name === "AbortError"
       ? "The room request timed out. Check your connection and try again."
-      : error.message || `The room could not be ${action === "create" ? "created" : "joined"}.`);
+      : error.message || `The room could not be ${action === "create" ? "created" : "joined"}.`;
+    roomError.hidden = false;
   } finally {
     window.clearTimeout(timeoutId);
     button.disabled = false;
@@ -529,7 +565,7 @@ async function mpRequestRoom(action, mode) {
   }
 }
 
-window.requestMultiplayerRoom = (action, mode) => mpRequestRoom(action, mode);
+window.requestMultiplayerRoom = (action, mode, button) => mpRequestRoom(action, mode, button);
 
 function mpSetHands(playerSign = 0, opponentSign = 0, ready = true) {
   const render = (selector, sign, opponent) => {

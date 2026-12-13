@@ -179,7 +179,7 @@ app.post("/api/room/create", async (request, response) => {
     const joined = events.find((event) => event.name === "room:joined");
     const room = joined && rooms.get(joined.data.code);
     if (!room) throw new Error("The room was not created.");
-    response.status(201).json({
+    response.status(200).json({
       ok: true,
       room: { ...roomStateForPlayer(room, socket.id), invite: joined.data.invite },
     });
@@ -206,7 +206,7 @@ app.post("/api/room/join", async (request, response) => {
     const joined = events.find((event) => event.name === "room:joined");
     const room = joined && rooms.get(joined.data.code);
     if (!room) throw new Error("The room could not be joined.");
-    response.json({
+    response.status(200).json({
       ok: true,
       room: { ...roomStateForPlayer(room, socket.id), invite: joined.data.invite },
     });
@@ -1152,12 +1152,16 @@ function makeRoom(socket, data) {
   if (mode === "team" && requestedTeam !== undefined && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
-  const { name: playerName, nickname } = socket.data.playerProfile;
-  const name = nickname ? `${playerName} ${nickname}` : playerName;
   const maxSign = Number(data.maxSign) === 10 ? 10 : 6;
   const oversLimit = overs;
   const team = mode === "team" && requestedTeam === "B" ? "B" : "A";
+  const requestedName = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
+  if (data.name !== undefined && (!requestedName || requestedName.length > 24)) {
+    return sendError(socket, "Enter a name between 1 and 24 characters.");
+  }
   const code = makeCode();
+  const { name: playerName, nickname } = socket.data.playerProfile;
+  const name = requestedName || (nickname ? `${playerName} ${nickname}` : playerName);
   const room = {
     code, mode, teamSize, maxSign, oversLimit, wicketLimit: [1, 3, 5].includes(Number(data.wicketLimit)) ? Number(data.wicketLimit) : 3,
     matchId: null,
@@ -1188,8 +1192,6 @@ function joinRoom(socket, data) {
   }
   const code = String(data?.code || "").trim().toUpperCase();
   const room = rooms.get(code);
-  const { name: playerName, nickname } = socket.data.playerProfile;
-  const name = nickname ? `${playerName} ${nickname}` : playerName;
   if (!room || room.phase !== "lobby") return sendError(socket, "That room is unavailable or the match has already started.");
   if (data.mode !== undefined) {
     const requestedMode = ["1v1", "online"].includes(data.mode) ? "online" : data.mode;
@@ -1202,6 +1204,12 @@ function joinRoom(socket, data) {
   if (room.mode === "team" && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
+  const requestedName = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
+  if (data.name !== undefined && (!requestedName || requestedName.length > 24)) {
+    return sendError(socket, "Enter a name between 1 and 24 characters.");
+  }
+  const { name: playerName, nickname } = socket.data.playerProfile;
+  const name = requestedName || (nickname ? `${playerName} ${nickname}` : playerName);
   let team = room.mode === "online" ? (room.players.has([...room.players.keys()][0]) ? "B" : "A") : requestedTeam === "B" ? "B" : "A";
   if (room.mode === "team" && teamPlayers(room, team).length >= room.teamSize) return sendError(socket, `Team ${team} is full. Choose the other team.`);
   const player = {

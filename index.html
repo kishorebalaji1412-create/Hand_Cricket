@@ -154,6 +154,7 @@
                 <input id="online-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
                 <button id="join-online-room" class="outline-button" type="button">Join Room</button>
               </div>
+              <p id="online-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
             </article>
             <article class="multiplayer-card">
               <p class="eyebrow">PLAY AS A SIDE</p>
@@ -181,6 +182,7 @@
                 <input id="team-room-code" class="multiplayer-input room-code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" />
                 <button id="join-team-room" class="outline-button" type="button">Join Team Room</button>
               </div>
+              <p id="team-room-error" class="mp-help mp-room-error" role="alert" hidden></p>
             </article>
           </section>
 
@@ -510,6 +512,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
     <script src="./app.js?v=4"></script>
-    <script src="./phase2.js?v=4"></script>
+    <script src="./phase2.js?v=5"></script>
   </body>
 </html>
