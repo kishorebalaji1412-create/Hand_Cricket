@@ -942,3 +942,12 @@ h1, h2, h3, p { margin-top: 0; }
   .mp-controls .gesture-button { min-height: 86px; }
   .mp-controls .gesture-button-zero { min-height: 104px; }
 }
+.hero-hand-card img,
+.hero-showcase img {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
