@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=5" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
   <body>
     <div class="app-shell">
@@ -31,6 +31,7 @@
             <strong id="profile-name-badge" class="profile-name-badge"></strong>
             <span id="profile-email-badge" class="profile-email-badge"></span>
           </div>
+          <button id="rules-button" class="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">Rules / How to Play</button>
           <button id="profile-logout" class="profile-logout" type="button" hidden>Logout / Switch Account</button>
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">☀️ Day</button>
         </div>
@@ -489,6 +490,59 @@
         <button id="innings-break-start" class="primary-button" type="button">Start 2nd Innings</button>
       </div>
     </dialog>
+    <dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
+      <div class="rules-dialog-content">
+        <header class="rules-dialog-heading">
+          <div>
+            <p class="eyebrow">THE QUICK GUIDE</p>
+            <h2 id="rules-title">Rules &amp; How to Play</h2>
+          </div>
+          <button id="rules-close" class="rules-close" type="button" aria-label="Close rules">✕</button>
+        </header>
+        <div class="rules-topic-grid">
+          <section class="rules-topic">
+            <h3>Objective &amp; Toss</h3>
+            <p>Each match has two innings. Batters score runs while bowlers try to match the batter's sign. The Odd/Even toss winner chooses to Bat or Bowl.</p>
+          </section>
+          <section class="rules-topic">
+            <h3>Hand Sign Modes</h3>
+            <p><strong>Classic (0–6):</strong> Standard signs from 0 to 6.</p>
+            <p><strong>Extended (0–10):</strong> Full signs from 0 to 10. Sign 6 is a thumbs-up; 7–9 are a thumb plus 1–3 fingers; 10 is two open hands.</p>
+            <ol class="rules-gesture-grid" aria-label="Hand signs from zero to ten">
+              <li><img src="hand gestures/0.jpg" alt="" loading="lazy" /><span>0</span></li>
+              <li><img src="hand gestures/1.jpg" alt="" loading="lazy" /><span>1</span></li>
+              <li><img src="hand gestures/2.jpg" alt="" loading="lazy" /><span>2</span></li>
+              <li><img src="hand gestures/3.jpg" alt="" loading="lazy" /><span>3</span></li>
+              <li><img src="hand gestures/4.jpg" alt="" loading="lazy" /><span>4</span></li>
+              <li><img src="hand gestures/5.jpg" alt="" loading="lazy" /><span>5</span></li>
+              <li><img src="hand gestures/6.jpg" alt="" loading="lazy" /><span>6</span></li>
+              <li><img src="hand gestures/7.jpg" alt="" loading="lazy" /><span>7</span></li>
+              <li><img src="hand gestures/8.jpg" alt="" loading="lazy" /><span>8</span></li>
+              <li><img src="hand gestures/9.jpg" alt="" loading="lazy" /><span>9</span></li>
+              <li><img src="hand gestures/10.jpg" alt="" loading="lazy" /><span>10</span></li>
+            </ol>
+          </section>
+          <section class="rules-topic">
+            <h3>Scoring &amp; Wickets</h3>
+            <p><strong>Same nonzero sign (1–10 = 1–10): OUT!</strong> A wicket falls.</p>
+            <p><strong>Different nonzero signs:</strong> The batter scores runs equal to their own sign.</p>
+          </section>
+          <section class="rules-topic">
+            <h3>Special Zero Mirror (0)</h3>
+            <p><strong>Batter 0 vs Bowler 1–10:</strong> The batter steals runs equal to the bowler's sign.</p>
+            <p><strong>Batter 0 vs Bowler 0:</strong> BOWLED! Both threw 0, so the batter is OUT.</p>
+          </section>
+          <section class="rules-topic rules-modes">
+            <h3>Game Modes</h3>
+            <ul>
+              <li><strong>Play with Computer:</strong> Choose Easy, Medium, or Hard AI.</li>
+              <li><strong>1v1 Online Private Rooms:</strong> Create or join a private room with a friend.</li>
+              <li><strong>Team Match Multiplayer:</strong> Play 2v2, 3v3, or 5v5 with friends or AI teammates.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </dialog>
     <dialog id="welcome-dialog" class="account-dialog welcome-dialog" aria-labelledby="welcome-title">
       <div class="account-dialog-content">
         <p class="eyebrow">WELCOME TO THE CREASE</p>
@@ -513,7 +567,7 @@
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="./app.js?v=5"></script>
+    <script src="./app.js?v=6"></script>
     <script src="./phase2.js?v=8"></script>
   </body>
 </html>

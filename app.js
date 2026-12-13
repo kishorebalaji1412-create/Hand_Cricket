@@ -948,6 +948,12 @@ $("#player-registration-form").addEventListener("submit", submitPlayerRegistrati
 $("#player-register-submit").addEventListener("click", submitPlayerRegistration);
 $("#welcome-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#profile-sign-in").addEventListener("click", () => window.showPlayerRegistration?.());
+const rulesDialog = $("#rules-dialog");
+$("#rules-button").addEventListener("click", () => rulesDialog.showModal());
+$("#rules-close").addEventListener("click", () => rulesDialog.close());
+rulesDialog.addEventListener("click", (event) => {
+  if (event.target === rulesDialog) rulesDialog.close();
+});
 $("#innings-break-dialog").addEventListener("cancel", (event) => event.preventDefault());
 $("#start-match").addEventListener("click", startComputerMatch);
 $$("[data-mode-option]").forEach((button) => {
