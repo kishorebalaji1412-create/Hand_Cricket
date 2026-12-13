@@ -310,6 +310,14 @@ function teamPlayers(room, team) {
   return [...room.players.values()].filter((player) => player.team === team).sort((a, b) => a.order - b.order);
 }
 
+function nextTeamOrder(room, team) {
+  const occupiedOrders = new Set(teamPlayers(room, team).map((player) => player.order));
+  for (let order = 0; order < room.teamSize; order += 1) {
+    if (!occupiedOrders.has(order)) return order;
+  }
+  return room.teamSize;
+}
+
 function activePlayerDisplayName(profile) {
   const nickname = typeof profile?.nickname === "string" ? profile.nickname.trim() : "";
   const name = typeof profile?.name === "string" ? profile.name.trim() : "";
@@ -1086,7 +1094,7 @@ async function finishInnings(room, reason = "all-out") {
 }
 
 function addBot(room, team) {
-  const order = teamPlayers(room, team).length;
+  const order = nextTeamOrder(room, team);
   room.players.set(`bot-${room.code}-${team}-${order}`, {
     id: `bot-${room.code}-${team}-${order}`,
     name: `Computer ${team} ${order + 1}`,
@@ -1097,28 +1105,43 @@ function addBot(room, team) {
   });
 }
 
-function replaceTeamPlayerWithBot(room, socketId) {
-  const player = room.players.get(socketId);
-  if (!player) return;
-  if (room.phase === "playing") {
-    const botId = `bot-${room.code}-${player.team}-${player.order}`;
-    room.players.delete(socketId);
-    player.id = botId;
-    player.name = `Computer ${player.team} ${player.order + 1}`;
-    player.bot = true;
-    player.connected = true;
-    room.players.set(botId, player);
-    if (room.turn?.batter.id === socketId) {
-      room.turn.batter = player;
-      if (!room.turn.locks.has("batter")) room.turn.locks.set("batter", randomSign(room.maxSign));
-    } else if (room.turn?.bowler.id === socketId) {
-      room.turn.bowler = player;
-      if (!room.turn.locks.has("bowler")) room.turn.locks.set("bowler", randomSign(room.maxSign));
+const HOST_LEFT_REASON = "The host left the room. This room has been dismantled.";
+
+function resetRoomToLobby(room) {
+  clearTimeout(room.turn?.timer);
+  room.phase = "lobby";
+  room.matchId = null;
+  room.turn = null;
+  room.innings = [];
+  room.inningsIndex = 0;
+  room.target = null;
+  room.winner = null;
+  room.finishReason = null;
+  room.winningMargin = 0;
+  room.inningsBreak = null;
+  room.commentary = [];
+  room.toss = null;
+  room.rematch = null;
+}
+
+function dismantleRoom(room, hostSocketId) {
+  rooms.delete(room.code);
+  clearTimeout(room.turn?.timer);
+  for (const player of room.players.values()) {
+    if (!player.bot && player.connected && player.id !== hostSocketId) {
+      io.to(player.id).emit("room:dismantled", { reason: HOST_LEFT_REASON });
     }
-    if (room.turn?.locks.size === 2) resolveTurn(room);
-  } else {
-    room.players.delete(socketId);
   }
+}
+
+function removeRoomPlayer(room, player) {
+  room.players.delete(player.id);
+  resetRoomToLobby(room);
+  const notice = `${player.name} left the room.`;
+  for (const remaining of room.players.values()) {
+    if (!remaining.bot && remaining.connected) io.to(remaining.id).emit("room:player-left", { notice });
+  }
+  sendRoomState(room);
 }
 
 function makeRoom(socket, data) {
@@ -1208,7 +1231,7 @@ function joinRoom(socket, data) {
     team,
     bot: false,
     connected: socket.connected !== false,
-    order: teamPlayers(room, team).length,
+    order: nextTeamOrder(room, team),
   };
   room.players.set(socket.id, player);
   socket.join(code);
@@ -1302,66 +1325,30 @@ io.on("connection", (socket) => {
   socket.on("room:leave", () => {
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
-    if (room.mode === "team" && room.phase === "playing") replaceTeamPlayerWithBot(room, socket.id);
-    else {
-      room.players.delete(socket.id);
-      if (room.mode === "online" && room.phase !== "lobby") {
-        clearTimeout(room.turn?.timer);
-        room.phase = "lobby";
-        room.toss = null;
-        room.turn = null;
-        room.innings = [];
-        room.inningsIndex = 0;
-      }
+    if (room.hostId === socket.id) {
+      dismantleRoom(room, socket.id);
+      socket.leave(room.code);
+      socket.data.roomCode = null;
+      return;
     }
+    const player = room.players.get(socket.id);
+    if (!player) return;
+    removeRoomPlayer(room, player);
     socket.leave(room.code);
     socket.data.roomCode = null;
-    if (![...room.players.values()].some((player) => !player.bot)) {
-      clearTimeout(room.turn?.timer);
-      room.phase = "finished";
-      room.turn = null;
-      rooms.delete(room.code);
-    } else {
-      if (room.hostId === socket.id) room.hostId = [...room.players.values()].find((player) => !player.bot)?.id;
-      if (room.mode === "online" && room.phase !== "lobby") {
-        room.phase = "lobby";
-        room.toss = null;
-        room.turn = null;
-        room.innings = [];
-        room.inningsIndex = 0;
-      }
-      sendRoomState(room);
-    }
   });
   socket.on("disconnect", () => {
     const email = socket.data.authenticatedEmail;
     if (email && activeSessions.get(email)?.socketId === socket.id) activeSessions.delete(email);
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
+    if (room.hostId === socket.id) {
+      dismantleRoom(room, socket.id);
+      return;
+    }
     const player = room.players.get(socket.id);
     if (!player) return;
-    if (room.mode === "team" && room.phase === "playing") replaceTeamPlayerWithBot(room, socket.id);
-    else {
-      room.players.delete(socket.id);
-      if (room.mode === "online" && room.phase !== "lobby") {
-        clearTimeout(room.turn?.timer);
-        room.phase = "lobby";
-        room.toss = null;
-        room.turn = null;
-        room.innings = [];
-        room.inningsIndex = 0;
-      }
-    }
-    if (![...room.players.values()].some((entry) => !entry.bot)) {
-      clearTimeout(room.turn?.timer);
-      room.phase = "finished";
-      room.turn = null;
-      rooms.delete(room.code);
-    }
-    else {
-      if (room.hostId === socket.id) room.hostId = [...room.players.values()].find((entry) => !entry.bot)?.id;
-      sendRoomState(room);
-    }
+    removeRoomPlayer(room, player);
   });
 });
 

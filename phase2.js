@@ -1095,6 +1095,21 @@ mpSocket.on("room:joined", ({ code, invite }) => {
 });
 mpSocket.on("room:state", mpHandleState);
 mpSocket.on("lobby:message", (message) => { mp$("#mp-lobby-message").textContent = message; });
+mpSocket.on("room:player-left", ({ notice }) => {
+  mpToast(notice);
+});
+mpSocket.on("room:dismantled", ({ reason }) => {
+  activeRoom = null;
+  inviteLink = "";
+  lastTurn = null;
+  window.clearInterval(countdownTimer);
+  window.clearTimeout(mpOverNoticeTimer);
+  window.clearInterval(inningsBreakTimer);
+  activeBreakEndsAt = null;
+  if (mp$("#mp-rematch-dialog").open) mp$("#mp-rematch-dialog").close();
+  window.showScreen("home-screen");
+  mpToast(reason);
+});
 mpSocket.on("match:started", () => {
   if (activeRoom?.phase === "playing") {
     mp$("#mp-message").textContent = "The match is ready. Make your move when it is your turn.";

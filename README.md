@@ -40,6 +40,8 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   six-ball over.
 - After an online match, players can accept a rematch. The host chooses the new
   overs after everyone accepts, then the match starts with a fresh toss.
+- When a non-host leaves a 1v1 or team room, their place reopens and the room
+  returns to its lobby; when the host leaves, the room is dismantled.
 - Matching nonzero signs are out, as are two zero signs. If the batter plays zero
   against a nonzero bowling sign, they score the bowler's sign; otherwise, the
   batter scores their own sign. The second innings chases the first score plus one.
