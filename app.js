@@ -877,7 +877,41 @@ function submitPlayerRegistration(event) {
   const status = $("#welcome-status");
   status.style.color = "";
   status.textContent = "Signing in...";
-  Promise.resolve().then(() => window.requestPlayerAuthentication(credentials)).catch((error) => {
+  const authenticate = typeof window.requestPlayerAuthentication === "function"
+    ? () => window.requestPlayerAuthentication(credentials)
+    : async () => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch("/api/player/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(credentials),
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok || !data?.ok) {
+          throw new Error(data?.error || `Sign-in failed with HTTP ${response.status}.`);
+        }
+        if (!data.player || typeof data.sessionToken !== "string") {
+          throw new Error("The player server returned an incomplete sign-in response.");
+        }
+        if (typeof window.applyAuthenticatedPlayer === "function") {
+          window.applyAuthenticatedPlayer(data);
+        } else {
+          window.acceptPlayerSession(data.player, data.sessionToken);
+        }
+        return data;
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error("Sign-in timed out after 6 seconds. Check your connection and try again.");
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  Promise.resolve().then(authenticate).catch((error) => {
     console.error("Could not sign in the player.", error);
     status.textContent = error.message || "Player registration is temporarily unavailable.";
     status.style.color = "var(--red)";
