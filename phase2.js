@@ -565,7 +565,7 @@ async function mpRequestRoom(action, mode, clickedButton) {
         teamSize: Number(mp$("#team-size").value),
         maxSign: Number(mp$(`#${teamMode ? "team" : "online"}-max-sign`).value),
       };
-      if (!teamMode) createSettings.wicketLimit = Number(mp$("#online-wicket-limit").value);
+      if (!teamMode) createSettings.wicketLimit = 1;
       Object.assign(payload, createSettings);
     } else {
       const code = mp$(`#${teamMode ? "team-room-code" : "online-room-code"}`).value.trim().toUpperCase();

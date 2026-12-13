@@ -31,9 +31,9 @@ Ctrl+C in the terminal. Set `PORT` to use a different port.
   predicted sign when batting.
 - For a private 1v1, create a room and share its five-character code or invite link.
   The host chooses Classic or Extended signs, 1, 2, 5, or 10 overs (2 by default),
-  and 1, 3, or 5 wickets (3 by default). Toss hands and ball choices stay secret
-  until both players lock in; ODD/EVEN calls are assigned automatically and the
-  winner chooses whether to bat or bowl. Stalled turns use a random sign after 12 seconds.
+  with one wicket per innings. Toss hands and ball choices stay secret until both
+  players lock in; ODD/EVEN calls are assigned automatically and the winner chooses
+  whether to bat or bowl. Stalled turns use a random sign after 12 seconds.
 - For a team match, choose Team A or B and a 2v2, 3v3, or 5v5 size. The room host
   can choose Classic or Extended signs, 1, 2, 5, or 10 overs, and fill open team
   places with computer teammates. Wickets are determined by team size. Team

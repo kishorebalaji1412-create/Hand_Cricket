@@ -1166,10 +1166,6 @@ function makeRoom(socket, data) {
   if (![6, 10].includes(maxSign)) {
     return sendError(socket, "Choose Classic 0–6 or Extended 0–10 hand mode.");
   }
-  const requestedWicketLimit = data.wicketLimit === undefined ? 3 : Number(data.wicketLimit);
-  if (mode === "online" && ![1, 3, 5].includes(requestedWicketLimit)) {
-    return sendError(socket, "Choose 1, 3, or 5 wickets.");
-  }
   const requestedTeam = data.teamSide ?? data.team;
   if (mode === "team" && requestedTeam !== undefined && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
@@ -1184,7 +1180,7 @@ function makeRoom(socket, data) {
   const name = requestedName || activePlayerDisplayName(socket.data.playerProfile);
   const room = {
     code, mode, teamSize, maxSign, oversLimit,
-    wicketLimit: mode === "team" ? teamSize - 1 : requestedWicketLimit,
+    wicketLimit: mode === "team" ? teamSize - 1 : 1,
     matchId: null,
     phase: "lobby", players: new Map(), hostId: socket.id, innings: [], inningsIndex: 0, target: null, winner: null,
     commentary: [], inningsBreak: null, finishReason: null, winningMargin: 0,
