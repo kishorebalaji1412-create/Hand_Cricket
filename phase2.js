@@ -389,7 +389,7 @@ function mpToast(message) {
 }
 
 function mpShowScreen() {
-  if (typeof window.showScreen === "function") window.showScreen("online-screen");
+  window.showScreen("online-screen");
 }
 
 function mpSetup() {
@@ -551,7 +551,10 @@ async function mpRequestRoom(action, mode, clickedButton) {
     mpShowScreen();
     mpHandleState(result.room);
     if (result.room.phase === "lobby") {
-      mp$("#mp-lobby").scrollIntoView({ behavior: "smooth", block: "start" });
+      const lobby = mp$("#mp-lobby");
+      lobby.hidden = false;
+      lobby.style.display = "block";
+      lobby.scrollIntoView({ behavior: "smooth" });
     }
     mp$("#mp-status").textContent = `Connected to room ${result.room.code}.`;
     mpAttachRestRoom(result.room);
