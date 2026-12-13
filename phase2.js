@@ -114,6 +114,7 @@ let roomSocketConnectHandledId = null;
 let roomActionPending = false;
 
 function mpRemainingOvers(remainingBalls) {
+  if (!Number.isFinite(remainingBalls)) return "Until Out";
   const overs = Math.floor(remainingBalls / 6);
   const balls = remainingBalls % 6;
   const parts = [];
@@ -187,7 +188,9 @@ function mpShowInningsBreak(details) {
   mp$("#mp-arena-notice-line-two").textContent =
     `1st Innings Final Score: ${details.runs}/${details.wickets} in ${Math.floor(details.balls / 6)}.${details.balls % 6} overs`;
   mp$("#mp-arena-notice-line-three").textContent =
-    `Target to Win: ${details.target} runs in ${details.oversLimit} overs`;
+    Number.isFinite(details.oversLimit)
+      ? `Target to Win: ${details.target} runs in ${details.oversLimit} overs`
+      : `Target to Win: ${details.target} runs · Until Out`;
   notice.hidden = false;
   const updateCountdown = () => {
     const remaining = Math.max(0, Math.ceil((details.endsAt - Date.now()) / 1000));
@@ -559,7 +562,7 @@ async function mpRequestRoom(action, mode, clickedButton) {
     if (action === "create") {
       const createSettings = {
         mode: teamMode ? "team" : "1v1",
-        overs: Number(mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value),
+        overs: mp$(`#${teamMode ? "team-overs" : "online-overs"}`).value,
         teamSize: Number(mp$("#team-size").value),
         maxSign: Number(mp$(`#${teamMode ? "team" : "online"}-max-sign`).value),
       };
@@ -714,7 +717,8 @@ function mpRenderLobby(room) {
   const match = mp$("#mp-match");
   lobby.hidden = room.phase !== "lobby";
   match.hidden = room.phase === "lobby";
-  mp$("#mp-room-label").textContent = `${room.mode === "team" ? "TEAM MATCH" : "1V1 PRIVATE ROOM"} · ${room.code} · ${room.oversLimit} OVERS`;
+  const oversLabel = Number.isFinite(room.oversLimit) ? `${room.oversLimit} OVERS` : "UNTIL OUT";
+  mp$("#mp-room-label").textContent = `${room.mode === "team" ? "TEAM MATCH" : "1V1 PRIVATE ROOM"} · ${room.code} · ${oversLabel}`;
   mp$("#mp-title").textContent = room.phase === "lobby" ? "Room lobby" : room.phase === "finished" ? "Match complete" : "The match is on.";
   if (room.phase !== "lobby") return;
 
@@ -769,7 +773,10 @@ function mpRenderScorecard(room) {
   const teamName = (team) => teamMode ? `Team ${team}` : room.players.find((player) => player.team === team)?.name || `Player ${team}`;
   mp$("#mp-score-title").textContent = `${teamName(batting)} batting`;
   mp$("#mp-score-total").textContent = `${currentRuns}/${currentWickets}`;
-  mp$("#mp-overs").textContent = `${Math.floor(balls / 6)}.${balls % 6} overs`;
+  const overDisplay = `${Math.floor(balls / 6)}.${balls % 6} overs`;
+  mp$("#mp-overs").textContent = Number.isFinite(room.oversLimit)
+    ? overDisplay
+    : `${overDisplay} · Until Out`;
   mp$("#mp-target").hidden = room.inningsIndex !== 1;
   mp$("#mp-target").textContent = room.inningsIndex === 1 ? `Target ${room.target}` : "";
   const scorecard = mp$("#mp-scorecard");
@@ -780,7 +787,8 @@ function mpRenderScorecard(room) {
     const heading = document.createElement("h3");
     heading.textContent = `INNINGS ${index + 1} · ${teamName(entry.battingTeam)}`;
     const detail = document.createElement("p");
-    detail.textContent = `${entry.runs}/${entry.wickets} · ${Math.floor(entry.balls / 6)}.${entry.balls % 6} overs · ${teamName(entry.bowlingTeam)} bowling`;
+    const inningsOvers = `${Math.floor(entry.balls / 6)}.${entry.balls % 6} overs`;
+    detail.textContent = `${entry.runs}/${entry.wickets} · ${inningsOvers}${Number.isFinite(room.oversLimit) ? "" : " · Until Out"} · ${teamName(entry.bowlingTeam)} bowling`;
     card.append(heading, detail);
     scorecard.append(card);
   });
@@ -1184,7 +1192,7 @@ mp$("#mp-rematch").addEventListener("click", () => {
   if (!mp$("#mp-rematch").disabled) mpSocket.emit("room:rematch");
 });
 mp$("#mp-rematch-start").addEventListener("click", () => {
-  const overs = Number(mp$("#mp-rematch-overs").value);
+  const overs = mp$("#mp-rematch-overs").value;
   mp$("#mp-rematch-start").disabled = true;
   mpSocket.emit("room:rematch-setup", overs);
 });

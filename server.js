@@ -380,7 +380,7 @@ function publicRoom(room) {
     phase: room.phase,
     players: [...room.players.values()].map(({ id, name, team, bot, order }) => ({ id, name, team, bot, order })),
     maxSign: room.maxSign,
-    oversLimit: room.oversLimit,
+    oversLimit: Number.isFinite(room.oversLimit) ? room.oversLimit : "unlimited",
     toss: room.toss ? {
       participants: room.toss.participantIds,
       calls: tossCalls(room),
@@ -636,7 +636,14 @@ function updateCareerRecord(player, match) {
 }
 
 function formatOvers(value) {
-  return value === "unlimited" ? "Unlimited" : `${value} over${value === 1 ? "" : "s"}`;
+  return value === "unlimited" ? "Until Out" : `${value} over${value === 1 ? "" : "s"}`;
+}
+
+function parseOversLimit(value, allowedOvers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  if (value === "unlimited" || value === 0 || value === "0") return Infinity;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const overs = Number(value);
+  return Number.isInteger(overs) && allowedOvers.includes(overs) ? overs : null;
 }
 
 function normalizeCareerMatch(value) {
@@ -915,10 +922,11 @@ function startRematchToss(room, socket, overs) {
   if (!room || room.phase !== "rematch-setup" || socket.id !== room.hostId) {
     return sendError(socket, "The room host sets up the rematch.");
   }
-  if (!Number.isInteger(overs) || overs < 1 || overs > 10) {
-    return sendError(socket, "Choose between 1 and 10 overs for the rematch.");
+  const oversLimit = parseOversLimit(overs);
+  if (oversLimit === null) {
+    return sendError(socket, "Choose 1 to 10 overs or Until Out for the rematch.");
   }
-  room.oversLimit = overs;
+  room.oversLimit = oversLimit;
   room.matchId = crypto.randomUUID();
   room.phase = "toss";
   room.innings = [];
@@ -1007,13 +1015,15 @@ function resolveTurn(room) {
   if (overFinished) {
     const overRuns = innings.overRuns;
     innings.overRuns = 0;
-    if (!inningsDone) {
+    if (!inningsDone || !Number.isFinite(room.oversLimit)) {
       overNotification = {
         overNumber: innings.balls / 6,
         overRuns,
         runs: innings.runs,
         wickets: innings.wickets,
-        remainingBalls: room.oversLimit * 6 - innings.balls,
+        remainingBalls: Number.isFinite(room.oversLimit)
+          ? room.oversLimit * 6 - innings.balls
+          : null,
       };
       room.commentary.push({
         type: "over",
@@ -1055,7 +1065,7 @@ async function finishInnings(room, reason = "all-out") {
     room.turn = null;
     room.inningsBreak = {
       reason,
-      oversLimit: room.oversLimit,
+      oversLimit: Number.isFinite(room.oversLimit) ? room.oversLimit : "unlimited",
       runs: innings.runs,
       wickets: innings.wickets,
       balls: innings.balls,
@@ -1158,9 +1168,9 @@ function makeRoom(socket, data) {
   if (mode === "team" && ![2, 3, 5].includes(teamSize)) {
     return sendError(socket, "Choose a 2v2, 3v3, or 5v5 team room.");
   }
-  const overs = Number(data.overs);
-  if (![1, 2, 5, 10].includes(overs)) {
-    return sendError(socket, "Choose 1, 2, 5, or 10 overs per innings.");
+  const oversLimit = parseOversLimit(data.overs, [1, 2, 5, 10]);
+  if (oversLimit === null) {
+    return sendError(socket, "Choose 1, 2, 5, 10, or Until Out overs per innings.");
   }
   const maxSign = data.maxSign === undefined ? 6 : Number(data.maxSign);
   if (![6, 10].includes(maxSign)) {
@@ -1170,7 +1180,6 @@ function makeRoom(socket, data) {
   if (mode === "team" && requestedTeam !== undefined && !["A", "B"].includes(requestedTeam)) {
     return sendError(socket, "Choose Team A or Team B.");
   }
-  const oversLimit = overs;
   const team = mode === "team" && requestedTeam === "B" ? "B" : "A";
   const requestedName = typeof data.name === "string" ? data.name.trim().replace(/\s+/g, " ") : "";
   if (data.name !== undefined && (!requestedName || requestedName.length > 24)) {
@@ -1315,7 +1324,7 @@ io.on("connection", (socket) => {
     if (requirePlayerSession(socket)) acceptRematch(rooms.get(socket.data.roomCode), socket);
   });
   socket.on("room:rematch-setup", (overs) => {
-    if (requirePlayerSession(socket)) startRematchToss(rooms.get(socket.data.roomCode), socket, Number(overs));
+    if (requirePlayerSession(socket)) startRematchToss(rooms.get(socket.data.roomCode), socket, overs);
   });
   socket.on("toss:lock", (data) => {
     if (requirePlayerSession(socket)) tossLock(rooms.get(socket.data.roomCode), socket, data);

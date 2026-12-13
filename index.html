@@ -124,7 +124,8 @@
                   <label class="choice-chip selected"><input type="radio" name="overs" value="1" checked /><span>1</span></label>
                   <label class="choice-chip"><input type="radio" name="overs" value="2" /><span>2</span></label>
                   <label class="choice-chip"><input type="radio" name="overs" value="5" /><span>5</span></label>
-                  <label class="choice-chip choice-unlimited"><input type="radio" name="overs" value="unlimited" /><span>Unlimited</span></label>
+                  <label class="choice-chip"><input type="radio" name="overs" value="10" /><span>10</span></label>
+                  <label class="choice-chip choice-unlimited"><input type="radio" name="overs" value="unlimited" /><span>Until Out (Unlimited Overs)</span></label>
                 </div>
               </fieldset>
 
@@ -172,6 +173,7 @@
               <select id="online-overs" class="multiplayer-input">
                 <option value="1">1 over</option><option value="2" selected>2 overs</option>
                 <option value="5">5 overs</option><option value="10">10 overs</option>
+                <option value="unlimited">Until Out (Unlimited Overs)</option>
               </select>
             </div>
             <div class="multiplayer-form-row">
@@ -205,6 +207,7 @@
               <select id="team-overs" class="multiplayer-input">
                 <option value="1">1 over</option><option value="2" selected>2 overs</option>
                 <option value="5">5 overs</option><option value="10">10 overs</option>
+                <option value="unlimited">Until Out (Unlimited Overs)</option>
               </select>
               <button id="create-team-room" class="primary-button" type="button">Create Team Room</button>
             </div>
@@ -313,6 +316,7 @@
                     <option value="5">5 overs</option><option value="6">6 overs</option>
                     <option value="7">7 overs</option><option value="8">8 overs</option>
                     <option value="9">9 overs</option><option value="10">10 overs</option>
+                    <option value="unlimited">Until Out (Unlimited Overs)</option>
                   </select>
                   <button id="mp-rematch-start" class="primary-button" type="button">Start new toss</button>
                 </div>

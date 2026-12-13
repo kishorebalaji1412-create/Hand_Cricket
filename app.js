@@ -528,7 +528,7 @@ function updateGameScreen(message, { preserveReveal = false, enableChoices = tru
   const innings = currentInnings();
   const chasing = state.inningsIndex === 1;
   const isUserBatting = innings.batter === "you";
-  const overText = Number.isFinite(state.oversLimit) ? `of ${state.oversLimit}` : "unlimited";
+  const overText = Number.isFinite(state.oversLimit) ? `of ${state.oversLimit}` : "Until Out";
   $("#innings-label").textContent = chasing ? "SECOND INNINGS · THE CHASE" : "FIRST INNINGS";
   $("#game-title").textContent = isUserBatting ? (chasing ? "Chase it down." : "Your innings.") : (chasing ? "Defend the total." : "Time to bowl.");
   $("#game-subtitle").textContent = isUserBatting ? "Choose your hand sign. Make it count." : "Pick a sign to bowl your delivery.";
@@ -536,7 +536,9 @@ function updateGameScreen(message, { preserveReveal = false, enableChoices = tru
   $("#batting-name").textContent = isUserBatting ? playerName : "COMPUTER";
   $("#score-runs").textContent = innings.runs;
   $("#score-wickets").textContent = innings.wickets;
-  $("#score-overs").textContent = `${oversText(innings.balls)} overs`;
+  $("#score-overs").textContent = Number.isFinite(state.oversLimit)
+    ? `${oversText(innings.balls)} overs`
+    : `${oversText(innings.balls)} overs · Until Out`;
   $("#overs-display").textContent = oversText(innings.balls);
   $("#overs-limit").textContent = overText;
   $("#run-rate").textContent = innings.balls ? (innings.runs / (innings.balls / 6)).toFixed(2) : "0.00";
@@ -611,7 +613,7 @@ function showOverComplete(innings, overNumber, overRuns) {
     ? state.oversLimit * 6 - innings.balls
     : null;
   const remaining = remainingBalls === null
-    ? "Unlimited overs"
+    ? "Until Out"
     : `${Math.floor(remainingBalls / 6)} over${Math.floor(remainingBalls / 6) === 1 ? "" : "s"}${remainingBalls % 6 ? ` ${remainingBalls % 6} ball${remainingBalls % 6 === 1 ? "" : "s"}` : ""} left`;
   $("#game-over-number").textContent = `End of Over ${overNumber}`;
   $("#game-over-runs").textContent = `${overRuns} run${overRuns === 1 ? "" : "s"} in this over`;
@@ -691,7 +693,7 @@ function playDelivery(userSign) {
     const wicketsFinished = innings.wickets >= state.wicketLimit;
     const inningsFinished = chasedTarget || oversFinished || wicketsFinished;
     const overFinished = innings.balls % 6 === 0;
-    if (overFinished && !inningsFinished) {
+    if (overFinished && (!inningsFinished || !Number.isFinite(state.oversLimit))) {
       const overNumber = innings.balls / 6;
       const overRuns = innings.overRuns;
       innings.overRuns = 0;
@@ -705,7 +707,7 @@ function playDelivery(userSign) {
     }
     if (inningsFinished) {
       innings.complete = true;
-      window.setTimeout(() => endInnings(), 1250);
+      window.setTimeout(() => endInnings(), overFinished && !Number.isFinite(state.oversLimit) ? 1500 : 1250);
     } else {
       window.setTimeout(() => {
         arena.classList.remove("screen-shake");
@@ -733,8 +735,8 @@ function endInnings() {
       ? "All Out!"
       : `All ${state.oversLimit} Overs Completed!`;
     $("#innings-break-score").textContent = `1st Innings Final Score: ${first.runs}/${first.wickets} in ${oversText(first.balls)} overs`;
-    const oversLabel = Number.isFinite(state.oversLimit) ? state.oversLimit : "unlimited";
-    $("#innings-break-target").textContent = `Target to Win: ${first.runs + 1} runs in ${oversLabel} overs`;
+    const oversLabel = Number.isFinite(state.oversLimit) ? `in ${state.oversLimit} overs` : "· Until Out";
+    $("#innings-break-target").textContent = `Target to Win: ${first.runs + 1} ${oversLabel}`;
     if (!dialog.open) dialog.showModal();
     return;
   }
@@ -769,7 +771,7 @@ function finishMatch() {
     ? `${second.batter === "you" ? playerName : "Computer"} chased down ${first.runs + 1} with ${state.wicketLimit - second.wickets} wicket${state.wicketLimit - second.wickets === 1 ? "" : "s"} to spare.`
     : `${first.batter === "you" ? `${playerName}'s` : "Computer's"} first-innings total was too much to chase.`;
   $("#summary-title").textContent = userWon ? "A winning innings." : "Back to the nets.";
-  $("#summary-format").textContent = `${state.maxSign + 1} SIGNS · ${Number.isFinite(state.oversLimit) ? `${state.oversLimit} OVER${state.oversLimit === 1 ? "" : "S"}` : "UNLIMITED"}`;
+  $("#summary-format").textContent = `${state.maxSign + 1} SIGNS · ${Number.isFinite(state.oversLimit) ? `${state.oversLimit} OVER${state.oversLimit === 1 ? "" : "S"}` : "UNTIL OUT"}`;
   const scorecard = $("#final-scorecard");
   scorecard.replaceChildren();
   const header = document.createElement("div");

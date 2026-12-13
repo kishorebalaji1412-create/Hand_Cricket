@@ -248,7 +248,8 @@ h1, h2, h3, p { margin-top: 0; }
 .segment:has(input:focus-visible), .choice-chip:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
 .choice-chip { min-width: 40px; padding: 0 13px; font-size: 11px; font-weight: 700; }
 .choice-chip span { pointer-events: none; }
-.choice-unlimited { flex: 1; }
+.choice-unlimited { flex: 1; min-width: 0; }
+.choice-unlimited span { text-align: center; }
 .difficulty-row .choice-chip { flex: 1; }
 .setup-footer { margin-top: 25px; padding-top: 19px; border-top: 1px solid var(--line); }
 .setup-footer > span { color: var(--muted); font-size: 10px; }
